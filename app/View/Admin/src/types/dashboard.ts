@@ -24,7 +24,24 @@ export type DashboardCardKey =
   | "operation_today"
   | "login_failed_today";
 
+export interface DashboardLoginDay {
+  date: string;
+  count: number;
+}
+
+export interface DashboardOperationRank {
+  operation: string;
+  count: number;
+}
+
+/** 没有相应日志查看权限时，接口不下发该区块。 */
+export interface DashboardActivity {
+  login_trend?: DashboardLoginDay[];
+  operation_ranking?: DashboardOperationRank[];
+}
+
 /** GET /api/dashboard/overview 的返回 */
 export interface DashboardOverview {
   cards: DashboardCard[];
+  activity?: DashboardActivity | [];
 }

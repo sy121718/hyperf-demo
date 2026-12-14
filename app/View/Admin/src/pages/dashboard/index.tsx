@@ -5,6 +5,7 @@ import {
   ListChecks,
   Megaphone,
   MonitorSmartphone,
+  RefreshCw,
   ShieldCheck,
   TriangleAlert,
   Users,
@@ -12,19 +13,17 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@rbac/ui/components/ui/card";
+import { Button } from "@rbac/ui/components/ui/button";
+import { Card, CardContent } from "@rbac/ui/components/ui/card";
 import { Skeleton } from "@rbac/ui/components/ui/skeleton";
-import { PageHeader } from "@/components/shared/page-header";
+import { cn } from "@rbac/ui/lib/utils";
 import { getDashboardOverview } from "@/api/dashboard";
+import { PageHeader } from "@/components/shared/page-header";
+import { ActivityPanels } from "@/pages/dashboard/activity-panels";
 import { useAuthStore } from "@/stores/auth";
 import type { DashboardCard, DashboardCardKey } from "@/types/dashboard";
 
-/**
- * 卡片图标表。
- *
- * 后端只下发 key，图标由前端决定——图标是纯展示，不该占用接口字段。
- * 新增指标时这里没配也不会白屏，走兜底图标。
- */
+// 图标是展示细节；新指标未配置图标时仍可正常显示。
 const CARD_ICONS: Record<DashboardCardKey, LucideIcon> = {
   admin_total: Users,
   role_total: ShieldCheck,
@@ -36,53 +35,28 @@ const CARD_ICONS: Record<DashboardCardKey, LucideIcon> = {
   login_failed_today: TriangleAlert,
 };
 
-const FALLBACK_ICON = FileText;
+const metricGrid = "grid grid-cols-2 gap-3 @lg:grid-cols-4 @min-[64rem]:grid-cols-8";
 
-/** 需要提醒的卡片：非零时用警示色，避免安全问题被淹没在数字里 */
-const ALERT_KEYS: ReadonlySet<DashboardCardKey> = new Set(["login_failed_today"]);
-
-interface StatCardProps {
-  card: DashboardCard;
-  loading: boolean;
-}
-
-function StatCard({ card, loading }: StatCardProps) {
-  const Icon = CARD_ICONS[card.key] ?? FALLBACK_ICON;
-  const alert = ALERT_KEYS.has(card.key) && card.value > 0;
+function StatCard({ card }: { card: DashboardCard }) {
+  const Icon = CARD_ICONS[card.key] ?? FileText;
+  const alert = card.key === "login_failed_today" && card.value > 0;
+  const value = card.value.toLocaleString("zh-CN");
 
   return (
     <Link
       to={card.path}
-      className="block rounded-xl transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      aria-label={`${card.title}：${card.value}，前往详情`}
+      className="group block min-w-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      aria-label={`${card.title}：${value}，前往详情`}
     >
-      <Card className="h-full transition-shadow hover:shadow-md">
-        <CardHeader className="flex-row items-center justify-between pb-2">
-          <CardTitle className="text-sm font-medium text-muted-foreground">{card.title}</CardTitle>
-          <span
-            className={
-              alert
-                ? "flex size-8 items-center justify-center rounded-lg bg-destructive/10"
-                : "flex size-8 items-center justify-center rounded-lg bg-muted"
-            }
-          >
-            <Icon className={alert ? "size-4 text-destructive" : "size-4 text-muted-foreground"} />
-          </span>
-        </CardHeader>
+      <Card size="sm" className="h-full group-hover:bg-muted/50 group-hover:ring-foreground/20 motion-safe:transition-colors">
         <CardContent>
-          {loading ? (
-            <Skeleton className="h-8 w-16" />
-          ) : (
-            <p
-              className={
-                alert
-                  ? "text-3xl font-semibold tracking-tight text-destructive"
-                  : "text-3xl font-semibold tracking-tight"
-              }
-            >
-              {card.value}
-            </p>
-          )}
+          <p className="text-xs font-medium text-muted-foreground">{card.title}</p>
+          <div className="mt-1 flex items-center justify-between gap-1.5">
+            <p className="break-all text-2xl leading-tight font-semibold tracking-tight">{value}</p>
+            <span className={cn("grid size-7 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground", alert && "bg-destructive/10 text-destructive")}>
+              <Icon aria-hidden="true" className="size-4" />
+            </span>
+          </div>
         </CardContent>
       </Card>
     </Link>
@@ -91,48 +65,52 @@ function StatCard({ card, loading }: StatCardProps) {
 
 export default function DashboardPage() {
   const admin = useAuthStore((state) => state.admin);
-
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: ["dashboard", "overview"],
     queryFn: getDashboardOverview,
   });
 
   const cards = data?.cards ?? [];
+  const activity = Array.isArray(data?.activity) ? undefined : data?.activity;
+  const hasContent = cards.length > 0 || activity?.login_trend !== undefined || activity?.operation_ranking !== undefined;
 
   return (
-    <div className="space-y-4">
+    <div className="@container space-y-3">
       <PageHeader
-        title={`欢迎回来${admin?.name ? `，${admin.name}` : ""}`}
-        description="这里汇总了当前账号有权查看的模块概况，点击卡片可直接进入对应页面。"
+        title="概览"
+        description={`欢迎回来${admin?.name ? `，${admin.name}` : ""}。查看当前指标和近 7 日活动。`}
+        actions={
+          <Button type="button" size="sm" variant="outline" disabled={isFetching} onClick={() => void refetch()}>
+            <RefreshCw aria-hidden="true" className={cn(isFetching && "motion-safe:animate-spin")} />
+            {isFetching ? "正在刷新" : "刷新"}
+          </Button>
+        }
       />
 
+      {isError ? (
+        <p role="alert" className="rounded-lg border bg-card px-3 py-2 text-sm text-muted-foreground">
+          {data ? "刷新失败，当前显示上次加载的数据。" : "概览加载失败，请点击刷新重试。"}
+        </p>
+      ) : null}
+
       {isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, index) => (
-            <Card key={index}>
-              <CardHeader className="flex-row items-center justify-between pb-2">
-                <Skeleton className="h-4 w-16" />
-                <Skeleton className="size-8 rounded-lg" />
-              </CardHeader>
-              <CardContent>
-                <Skeleton className="h-8 w-16" />
-              </CardContent>
-            </Card>
-          ))}
+        <div className={metricGrid} aria-busy="true" aria-label="正在加载概览">
+          {Array.from({ length: 8 }, (_, index) => <Skeleton key={index} className="h-[76px] rounded-xl" />)}
         </div>
-      ) : cards.length === 0 ? (
-        <Card>
-          <CardContent className="py-10 text-center text-sm text-muted-foreground">
-            当前账号还没有任何模块的查看权限，请联系超级管理员分配角色。
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {cards.map((card) => (
-            <StatCard key={card.key} card={card} loading={false} />
-          ))}
+      ) : hasContent ? (
+        <div className="space-y-3" aria-busy={isFetching}>
+          {cards.length > 0 ? (
+            <section aria-label="关键指标" className={metricGrid}>
+              {cards.map((card) => <StatCard key={card.key} card={card} />)}
+            </section>
+          ) : null}
+          {activity ? <ActivityPanels {...activity} /> : null}
         </div>
-      )}
+      ) : !isError ? (
+        <p className="rounded-lg border bg-card px-4 py-8 text-center text-sm text-muted-foreground">
+          当前账号没有可查看的概览指标，请联系超级管理员分配角色。
+        </p>
+      ) : null}
     </div>
   );
 }

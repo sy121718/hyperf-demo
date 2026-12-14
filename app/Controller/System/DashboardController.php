@@ -21,14 +21,16 @@ class DashboardController extends AbstractController
      * 概览页指标
      * GET /api/dashboard/overview.
      *
-     * 跨模块聚合：先由 Gate 取当前用户的权限码，再交给 GetOverview 按权限
-     * 决定返回哪些指标卡片。没有权限的模块既不返回、也不产生查询。
+     * 跨模块聚合：先由 Gate 取当前用户的权限码，再交给 GetOverview 与
+     * GetActivity 按权限决定返回哪些指标卡片和活跃度数据。没有权限的
+     * 模块既不返回、也不产生查询。
      */
     public function overview(): array
     {
         $permissionCodes = container()->get(DashboardAction\Gate::class)->currentPermissionCodes();
         $cards = container()->get(DashboardAction\GetOverview::class)->handle($permissionCodes);
+        $activity = container()->get(DashboardAction\GetActivity::class)->handle($permissionCodes);
 
-        return $this->success(['cards' => $cards], '获取成功');
+        return $this->success(['cards' => $cards, 'activity' => $activity], '获取成功');
     }
 }
