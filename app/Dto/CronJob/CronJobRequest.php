@@ -19,26 +19,26 @@ use App\Dto\BaseRequestDto;
  */
 class CronJobRequest extends BaseRequestDto
 {
-    public ?int $id = null;
+    public readonly ?int $id;
 
-    public ?string $job_name = null;
+    public readonly ?string $job_name;
 
-    public ?string $job_category = null;
+    public readonly ?string $job_category;
 
-    public ?string $description = null;
+    public readonly ?string $description;
 
-    public ?string $cron_expression = null;
+    public readonly ?string $cron_expression;
 
-    public ?string $command = null;
+    public readonly ?string $command;
 
-    public ?int $status = null;
+    public readonly ?int $status;
 
-    public ?int $sort_order = null;
+    public readonly ?int $sort_order;
 
     /**
      * 批量更新涉及的任务 ID 集合.
      */
-    public ?array $ids = null;
+    public readonly ?array $ids;
 
     public function rules(): array
     {

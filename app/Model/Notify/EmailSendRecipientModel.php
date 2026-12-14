@@ -12,19 +12,11 @@ declare(strict_types=1);
 
 namespace App\Model\Notify;
 
+use App\Common\Enum\EmailRecipientStatus;
 use App\Common\Model\BaseModel;
 
 class EmailSendRecipientModel extends BaseModel
 {
-    /** 待发送 */
-    public const STATUS_PENDING = 0;
-
-    /** 发送成功 */
-    public const STATUS_SUCCESS = 1;
-
-    /** 发送失败 */
-    public const STATUS_FAILED = 2;
-
     public bool $timestamps = true;
 
     protected ?string $table = 'email_send_recipient';
@@ -36,6 +28,7 @@ class EmailSendRecipientModel extends BaseModel
     protected array $casts = [
         'id' => 'integer',
         'record_id' => 'integer',
+        'status' => EmailRecipientStatus::class,
     ];
 
     protected bool $autoFillCreate = false;

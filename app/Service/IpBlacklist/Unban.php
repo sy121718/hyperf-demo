@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace App\Service\IpBlacklist;
 
 use App\Common\CacheKeys;
+use App\Common\Enum\IpBlacklistStatus;
 use App\Model\System\IpBlacklistModel;
 
 class Unban
@@ -26,10 +27,10 @@ class Unban
     {
         $record = $this->model->findOrNotFound($id, '拉黑记录');
 
-        $record->status !== IpBlacklistModel::STATUS_ACTIVE
+        $record->status !== IpBlacklistStatus::ACTIVE
             && paramError('该记录已失效或已被解除');
 
-        $record->update(['status' => IpBlacklistModel::STATUS_MANUAL_LIFTED]);
+        $record->update(['status' => IpBlacklistStatus::MANUAL_LIFTED]);
 
         CacheKeys::delete(CacheKeys::ipBlacklist($record->ip_address));
 
@@ -40,8 +41,8 @@ class Unban
     {
         $count = $this->model
             ->where('ip_address', $ipAddress)
-            ->where('status', IpBlacklistModel::STATUS_ACTIVE)
-            ->update(['status' => IpBlacklistModel::STATUS_MANUAL_LIFTED]);
+            ->where('status', IpBlacklistStatus::ACTIVE)
+            ->update(['status' => IpBlacklistStatus::MANUAL_LIFTED]);
 
         CacheKeys::delete(CacheKeys::ipBlacklist($ipAddress));
 

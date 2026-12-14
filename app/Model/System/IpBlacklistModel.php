@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Model\System;
 
+use App\Common\Enum\IpBlacklistStatus;
 use App\Common\Model\BaseModel;
 use App\Model\Admin\SysAdminModel;
 
@@ -19,12 +20,6 @@ use function Hyperf\Support\now;
 
 class IpBlacklistModel extends BaseModel
 {
-    public const STATUS_EXPIRED = 0;
-
-    public const STATUS_ACTIVE = 1;
-
-    public const STATUS_MANUAL_LIFTED = 2;
-
     protected ?string $table = 'ip_blacklist';
 
     protected ?string $dateFormat = 'Y-m-d H:i:s.v';
@@ -40,7 +35,7 @@ class IpBlacklistModel extends BaseModel
         'ban_duration' => 'integer',
         'ban_count' => 'integer',
         'operator_id' => 'integer',
-        'status' => 'integer',
+        'status' => IpBlacklistStatus::class,
     ];
 
     protected array $whereableFields = [
@@ -57,14 +52,14 @@ class IpBlacklistModel extends BaseModel
 
     public function scopeActive($query)
     {
-        return $query->where('status', self::STATUS_ACTIVE)
+        return $query->where('status', IpBlacklistStatus::ACTIVE)
             ->where('banned_until_time', '>', now());
     }
 
     public function scopeActiveForIp($query, string $ip)
     {
         return $query->where('ip_address', $ip)
-            ->where('status', self::STATUS_ACTIVE)
+            ->where('status', IpBlacklistStatus::ACTIVE)
             ->where('banned_until_time', '>', now())
             ->orderByDesc('banned_until_time');
     }

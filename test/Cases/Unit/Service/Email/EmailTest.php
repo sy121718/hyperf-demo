@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace HyperfTest\Cases\Unit\Service\Email;
 
+use App\Common\Enum\EmailRecordStatus;
+use App\Common\Enum\EmailRecipientStatus;
 use App\Dto\Email\EmailRequest;
 use App\Exception\BusinessException;
 use App\Model\Notify\EmailSendRecipientModel;
@@ -150,13 +152,13 @@ class EmailTest extends TestCase
 
         $recordModel = Mockery::mock(EmailSendRecordModel::class);
         $recordModel->shouldReceive('create')->once()->withArgs(
-            static fn (array $data) => $data['status'] === EmailSendRecordModel::STATUS_PENDING
+            static fn (array $data) => $data['status'] === EmailRecordStatus::PENDING
                 && $data['total_recipients'] === 1
         )->andReturn($record);
 
         $recipientModel = Mockery::mock(EmailSendRecipientModel::class);
         $recipientModel->shouldReceive('insert')->once()->withArgs(
-            static fn (array $rows) => $rows[0]['status'] === EmailSendRecipientModel::STATUS_PENDING
+            static fn (array $rows) => $rows[0]['status'] === EmailRecipientStatus::PENDING
                 && $rows[0]['record_id'] === 7
         )->andReturn(true);
 

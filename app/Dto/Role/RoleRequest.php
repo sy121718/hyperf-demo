@@ -21,34 +21,34 @@ use App\Dto\BaseRequestDto;
  */
 class RoleRequest extends BaseRequestDto
 {
-    public ?int $id = null;
+    public readonly ?int $id;
 
-    public ?string $role_code = null;
+    public readonly ?string $role_code;
 
-    public ?string $role_name = null;
+    public readonly ?string $role_name;
 
-    public ?string $role_type = null;
+    public readonly ?string $role_type;
 
-    public ?int $sort_order = null;
+    public readonly ?int $sort_order;
 
-    public ?int $status = null;
+    public readonly ?int $status;
 
-    public ?string $remark = null;
+    public readonly ?string $remark;
 
-    public ?array $permission_codes = null;
+    public readonly ?array $permission_codes;
 
-    public ?int $admin_id = null;
+    public readonly ?int $admin_id;
 
-    public ?array $role_ids = null;
+    public readonly ?array $role_ids;
 
-    public ?int $role_id = null;
+    public readonly ?int $role_id;
 
-    public ?array $menu_ids = null;
+    public readonly ?array $menu_ids;
 
     /**
      * 批量删除的角色 ID 集合.
      */
-    public ?array $ids = null;
+    public readonly ?array $ids;
 
     public function rules(): array
     {

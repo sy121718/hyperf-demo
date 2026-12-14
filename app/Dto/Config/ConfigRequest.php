@@ -21,17 +21,17 @@ use App\Dto\BaseRequestDto;
  */
 class ConfigRequest extends BaseRequestDto
 {
-    public ?int $id = null;
+    public readonly ?int $id;
 
-    public ?string $group_key = null;
+    public readonly ?string $group_key;
 
-    public ?string $group_name = null;
+    public readonly ?string $group_name;
 
-    public ?array $config_data = null;
+    public readonly ?array $config_data;
 
-    public ?string $remark = null;
+    public readonly ?string $remark;
 
-    public ?int $status = null;
+    public readonly ?int $status;
 
     public function rules(): array
     {

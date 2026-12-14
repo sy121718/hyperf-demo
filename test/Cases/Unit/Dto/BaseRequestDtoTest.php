@@ -98,9 +98,8 @@ class BaseRequestDtoTest extends TestCase
 
     public function testToQueryArrayMergesPaginationFields(): void
     {
-        $dto = RoleRequest::fromArray(['role_code' => 'ops']);
-        $dto->page = 2;
-        $dto->limit = 20;
+        // 属性为 readonly：分页参数只能在构造时经 fromArray() 传入
+        $dto = RoleRequest::fromArray(['role_code' => 'ops', 'page' => 2, 'limit' => 20]);
         $query = $dto->toQueryArray();
 
         $this->assertSame(2, $query['page']);
@@ -125,16 +124,14 @@ class BaseRequestDtoTest extends TestCase
     public function testPageSizeIsCappedAtHundred(): void
     {
         // 防止调用方传 limit=10000 拖垮数据库
-        $dto = RoleRequest::fromArray([]);
-        $dto->limit = 10000;
+        $dto = RoleRequest::fromArray(['limit' => 10000]);
 
         $this->assertSame(100, $dto->pageSize());
     }
 
     public function testPageSizeFallsBackWhenNonPositive(): void
     {
-        $dto = RoleRequest::fromArray([]);
-        $dto->limit = 0;
+        $dto = RoleRequest::fromArray(['limit' => 0]);
 
         $this->assertSame(10, $dto->pageSize());
     }

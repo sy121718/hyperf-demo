@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace App\Service\Email\Send;
 
+use App\Common\Enum\EmailRecordStatus;
+use App\Common\Enum\EmailRecipientStatus;
 use App\Dto\Email\EmailRequest;
 use App\Model\Notify\EmailSendRecipientModel;
 use App\Model\Notify\EmailSendRecordModel;
@@ -34,7 +36,7 @@ class Send
         Db::beginTransaction();
         try {
             $dbData = $request->toDbArrayFiltered();
-            $dbData['status'] = EmailSendRecordModel::STATUS_PENDING;
+            $dbData['status'] = EmailRecordStatus::PENDING;
             $dbData['total_recipients'] = count($toList);
             $dbData['success_count'] = 0;
             $dbData['failed_count'] = 0;
@@ -46,7 +48,7 @@ class Send
             $recipients = array_map(static fn (string $email) => [
                 'record_id' => $record->id,
                 'email' => $email,
-                'status' => EmailSendRecipientModel::STATUS_PENDING,
+                'status' => EmailRecipientStatus::PENDING,
                 'create_time' => $now,
                 'update_time' => $now,
             ], $toList);

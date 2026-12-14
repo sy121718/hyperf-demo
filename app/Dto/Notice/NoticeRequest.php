@@ -21,38 +21,38 @@ use App\Dto\BaseRequestDto;
  */
 class NoticeRequest extends BaseRequestDto
 {
-    public ?int $id = null;
+    public readonly ?int $id;
 
-    public ?string $title = null;
+    public readonly ?string $title;
 
-    public ?string $content = null;
+    public readonly ?string $content;
 
-    public ?int $notice_type = null;
+    public readonly ?int $notice_type;
 
-    public ?int $is_top = null;
+    public readonly ?int $is_top;
 
-    public ?int $is_popup = null;
+    public readonly ?int $is_popup;
 
-    public ?string $publish_time = null;
+    public readonly ?string $publish_time;
 
     /**
      * 过期时间，可能传时间戳或日期字符串，保留原始类型。
      */
-    public mixed $expire_time = null;
+    public readonly mixed $expire_time;
 
-    public ?int $status = null;
+    public readonly ?int $status;
 
-    public ?int $notice_id = null;
+    public readonly ?int $notice_id;
 
-    public ?int $target_type = null;
+    public readonly ?int $target_type;
 
-    public ?array $target_ids = null;
+    public readonly ?array $target_ids;
 
-    public ?array $target_users = null;
+    public readonly ?array $target_users;
 
-    public ?string $start_date = null;
+    public readonly ?string $start_date;
 
-    public ?string $end_date = null;
+    public readonly ?string $end_date;
 
     public function rules(): array
     {

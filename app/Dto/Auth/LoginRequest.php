@@ -19,9 +19,9 @@ use App\Dto\BaseRequestDto;
  */
 class LoginRequest extends BaseRequestDto
 {
-    public ?string $username = null;
+    public readonly ?string $username;
 
-    public ?string $password = null;
+    public readonly ?string $password;
 
     public function rules(): array
     {

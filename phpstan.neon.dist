@@ -12,3 +12,7 @@ parameters:
   ignoreErrors:
     - '#Static call to instance method Hyperf\\HttpServer\\Router\\Router::[a-zA-Z0-9\\_]+\(\)#'
     - '#Static call to instance method Hyperf\\DbConnection\\Db::[a-zA-Z0-9\\_]+\(\)#'
+    # DTO 属性均为 readonly 且无默认值，初始化有两条路径静态分析都看不到：
+    # 容器单例在构造时摘掉属性、读写走 __get/__set 进协程上下文；
+    # fromArray() 由 fillFrom() 一次性写入全部属性。
+    - '#has an uninitialized readonly property#'

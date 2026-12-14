@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace HyperfTest\Cases\Unit\Service\IpBlacklist;
 
+use App\Common\Enum\IpBlacklistStatus;
 use App\Dto\IpBlacklist\IpBlacklistRequest;
 use App\Exception\BusinessException;
 use App\Model\System\IpBlacklistModel;
@@ -103,11 +104,12 @@ class IpBlacklistTest extends TestCase
     public function testUnbanSuccess(): void
     {
         $record = Mockery::mock(IpBlacklistModel::class);
-        $record->shouldReceive('getAttribute')->with('status')->andReturn(IpBlacklistModel::STATUS_ACTIVE);
+        $record->shouldReceive('getAttribute')->with('status')->andReturn(IpBlacklistStatus::ACTIVE);
         $record->shouldReceive('getAttribute')->with('ip_address')->andReturn('1.2.3.4');
         $record->shouldReceive('update')->once()->andReturn(true);
+        // 模型 toArray 会把 enum cast 转回 int，mock 输出与真实行为保持一致
         $record->shouldReceive('fresh->toArray')->andReturn([
-            'id' => 1, 'status' => IpBlacklistModel::STATUS_MANUAL_LIFTED,
+            'id' => 1, 'status' => IpBlacklistStatus::MANUAL_LIFTED->value,
         ]);
 
         $model = Mockery::mock(IpBlacklistModel::class);
@@ -115,7 +117,7 @@ class IpBlacklistTest extends TestCase
 
         $result = (new Unban($model))->handle(1);
 
-        $this->assertSame(IpBlacklistModel::STATUS_MANUAL_LIFTED, $result['status']);
+        $this->assertSame(IpBlacklistStatus::MANUAL_LIFTED->value, $result['status']);
     }
 
     public function testUnbanNotFound(): void
@@ -133,7 +135,7 @@ class IpBlacklistTest extends TestCase
     public function testUnbanAlreadyLifted(): void
     {
         $record = Mockery::mock(IpBlacklistModel::class);
-        $record->shouldReceive('getAttribute')->with('status')->andReturn(IpBlacklistModel::STATUS_MANUAL_LIFTED);
+        $record->shouldReceive('getAttribute')->with('status')->andReturn(IpBlacklistStatus::MANUAL_LIFTED);
 
         $model = Mockery::mock(IpBlacklistModel::class);
         $model->shouldReceive('findOrNotFound')->with(1, '拉黑记录')->andReturn($record);

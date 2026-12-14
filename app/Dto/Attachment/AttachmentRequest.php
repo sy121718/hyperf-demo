@@ -19,37 +19,37 @@ use App\Dto\BaseRequestDto;
  */
 class AttachmentRequest extends BaseRequestDto
 {
-    public ?int $id = null;
+    public readonly ?int $id;
 
-    public ?string $file_name = null;
+    public readonly ?string $file_name;
 
-    public ?string $file_path = null;
+    public readonly ?string $file_path;
 
-    public ?int $file_size = null;
+    public readonly ?int $file_size;
 
-    public ?string $file_type = null;
+    public readonly ?string $file_type;
 
-    public ?string $mime_type = null;
+    public readonly ?string $mime_type;
 
-    public ?string $storage_type = null;
+    public readonly ?string $storage_type;
 
-    public ?string $storage_path = null;
+    public readonly ?string $storage_path;
 
-    public ?string $url = null;
+    public readonly ?string $url;
 
-    public ?string $md5 = null;
+    public readonly ?string $md5;
 
-    public ?string $sha256 = null;
+    public readonly ?string $sha256;
 
-    public ?int $width = null;
+    public readonly ?int $width;
 
-    public ?int $height = null;
+    public readonly ?int $height;
 
-    public ?int $category_id = null;
+    public readonly ?int $category_id;
 
-    public ?int $status = null;
+    public readonly ?int $status;
 
-    public ?array $extra_info = null;
+    public readonly ?array $extra_info;
 
     public function rules(): array
     {

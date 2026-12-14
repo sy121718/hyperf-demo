@@ -21,33 +21,33 @@ use App\Dto\BaseRequestDto;
  */
 class PermissionRequest extends BaseRequestDto
 {
-    public ?int $id = null;
+    public readonly ?int $id;
 
-    public ?string $perm_code = null;
+    public readonly ?string $perm_code;
 
-    public ?string $perm_name = null;
+    public readonly ?string $perm_name;
 
-    public ?int $parent_id = null;
+    public readonly ?int $parent_id;
 
-    public ?string $api_path = null;
+    public readonly ?string $api_path;
 
-    public ?string $http_method = null;
+    public readonly ?string $http_method;
 
-    public ?string $controller_method = null;
+    public readonly ?string $controller_method;
 
-    public ?int $is_public = null;
+    public readonly ?int $is_public;
 
-    public ?int $rate_limit = null;
+    public readonly ?int $rate_limit;
 
-    public ?int $route_priority = null;
+    public readonly ?int $route_priority;
 
-    public ?string $remark = null;
+    public readonly ?string $remark;
 
-    public ?int $status = null;
+    public readonly ?int $status;
 
-    public ?array $items = null;
+    public readonly ?array $items;
 
-    public ?array $ids = null;
+    public readonly ?array $ids;
 
     public function rules(): array
     {

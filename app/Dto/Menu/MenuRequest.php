@@ -21,40 +21,40 @@ use App\Dto\BaseRequestDto;
  */
 class MenuRequest extends BaseRequestDto
 {
-    public ?int $id = null;
+    public readonly ?int $id;
 
-    public ?string $menu_code = null;
+    public readonly ?string $menu_code;
 
-    public ?string $menu_name = null;
+    public readonly ?string $menu_name;
 
-    public ?int $parent_id = null;
+    public readonly ?int $parent_id;
 
-    public ?int $type = null;
+    public readonly ?int $type;
 
-    public ?string $title = null;
+    public readonly ?string $title;
 
-    public ?string $path = null;
+    public readonly ?string $path;
 
-    public ?string $component = null;
+    public readonly ?string $component;
 
-    public ?string $external_url = null;
+    public readonly ?string $external_url;
 
-    public ?string $icon = null;
+    public readonly ?string $icon;
 
-    public ?int $status = null;
+    public readonly ?int $status;
 
-    public ?int $is_hidden = null;
+    public readonly ?int $is_hidden;
 
-    public ?int $is_public = null;
+    public readonly ?int $is_public;
 
-    public ?int $sort_order = null;
+    public readonly ?int $sort_order;
 
-    public ?array $permission_codes = null;
+    public readonly ?array $permission_codes;
 
     /**
      * 批量删除的菜单 ID 集合.
      */
-    public ?array $ids = null;
+    public readonly ?array $ids;
 
     public function rules(): array
     {

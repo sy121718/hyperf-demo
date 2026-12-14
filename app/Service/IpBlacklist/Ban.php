@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace App\Service\IpBlacklist;
 
 use App\Common\CacheKeys;
+use App\Common\Enum\IpBlacklistStatus;
 use App\Dto\IpBlacklist\IpBlacklistRequest;
 use App\Model\System\IpBlacklistModel;
 use Carbon\Carbon;
@@ -52,7 +53,7 @@ class Ban
         $dbData['banned_until_time'] = $bannedTime->copy()->addMinutes($banDuration);
         $dbData['ban_count'] = 1;
         $dbData['operator_id'] = currentUser('id');
-        $dbData['status'] = IpBlacklistModel::STATUS_ACTIVE;
+        $dbData['status'] = IpBlacklistStatus::ACTIVE;
 
         $record = $this->model->create($dbData);
 

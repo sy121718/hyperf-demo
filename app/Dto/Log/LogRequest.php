@@ -22,32 +22,32 @@ class LogRequest extends BaseRequestDto
     /**
      * 登录日志按 user_id 过滤.
      */
-    public ?int $user_id = null;
+    public readonly ?int $user_id;
 
     /**
      * 操作日志按 admin_id 过滤.
      */
-    public ?int $admin_id = null;
+    public readonly ?int $admin_id;
 
-    public ?string $username = null;
+    public readonly ?string $username;
 
     /**
      * 操作日志结果：success / failed，落库前转成 1 / 0.
      */
-    public ?string $result = null;
+    public readonly ?string $result;
 
     /**
      * 登录日志结果：0 失败 / 1 成功.
      */
-    public ?int $status = null;
+    public readonly ?int $status;
 
-    public ?string $ip = null;
+    public readonly ?string $ip;
 
-    public ?string $http_method = null;
+    public readonly ?string $http_method;
 
-    public ?string $date_from = null;
+    public readonly ?string $date_from;
 
-    public ?string $date_to = null;
+    public readonly ?string $date_to;
 
     public function rules(): array
     {

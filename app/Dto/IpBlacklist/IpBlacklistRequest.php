@@ -19,26 +19,26 @@ use App\Dto\BaseRequestDto;
  */
 class IpBlacklistRequest extends BaseRequestDto
 {
-    public ?int $id = null;
+    public readonly ?int $id;
 
-    public ?string $ip_address = null;
+    public readonly ?string $ip_address;
 
-    public ?string $error_type = null;
+    public readonly ?string $error_type;
 
-    public ?string $ban_reason = null;
+    public readonly ?string $ban_reason;
 
-    public ?int $ban_duration = null;
+    public readonly ?int $ban_duration;
 
-    public ?string $remark = null;
+    public readonly ?string $remark;
 
-    public ?int $status = null;
+    public readonly ?int $status;
 
     /**
      * 列表页按拉黑时间区间筛选.
      */
-    public ?string $start_date = null;
+    public readonly ?string $start_date;
 
-    public ?string $end_date = null;
+    public readonly ?string $end_date;
 
     public function rules(): array
     {

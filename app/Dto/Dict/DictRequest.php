@@ -21,15 +21,15 @@ use App\Dto\BaseRequestDto;
  */
 class DictRequest extends BaseRequestDto
 {
-    public ?int $id = null;
+    public readonly ?int $id;
 
-    public ?string $dict_name = null;
+    public readonly ?string $dict_name;
 
-    public ?string $dict_code = null;
+    public readonly ?string $dict_code;
 
-    public ?string $dict_type = null;
+    public readonly ?string $dict_type;
 
-    public ?int $status = null;
+    public readonly ?int $status;
 
     public function rules(): array
     {

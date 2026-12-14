@@ -21,37 +21,37 @@ use App\Dto\BaseRequestDto;
  */
 class EmailRequest extends BaseRequestDto
 {
-    public ?int $id = null;
+    public readonly ?int $id;
 
     // ==================== 发送相关 ====================
 
-    public ?string $to = null;
+    public readonly ?string $to;
 
     /**
      * @var null|array<int, string>
      */
-    public ?array $to_list = null;
+    public readonly ?array $to_list;
 
-    public ?string $subject = null;
+    public readonly ?string $subject;
 
-    public ?string $content = null;
+    public readonly ?string $content;
 
-    public ?int $template_id = null;
+    public readonly ?int $template_id;
 
     // ==================== 模板相关 ====================
 
-    public ?string $template_name = null;
+    public readonly ?string $template_name;
 
-    public ?string $template_code = null;
+    public readonly ?string $template_code;
 
-    public ?string $template_type = null;
+    public readonly ?string $template_type;
 
     /**
      * 模板变量声明，形如 {"name": "用户名"}.
      */
-    public ?array $variables = null;
+    public readonly ?array $variables;
 
-    public ?int $status = null;
+    public readonly ?int $status;
 
     public function rules(): array
     {

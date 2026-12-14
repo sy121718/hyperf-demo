@@ -41,22 +41,22 @@ use function Hyperf\Collection\data_get;
  */
 abstract class BaseRequestDto extends FormRequest
 {
-    public ?int $page = null;
+    public readonly ?int $page;
 
-    public ?int $limit = null;
+    public readonly ?int $limit;
 
-    public ?string $search = null;
+    public readonly ?string $search;
 
     /**
      * 排序：['field' => 'id', 'direction' => 'desc'].
      * @var null|array{field?: string, direction?: string}
      */
-    public ?array $sort = null;
+    public readonly ?array $sort;
 
     /**
      * 列表详情模式：传 detail 时返回全字段并预加载关联.
      */
-    public ?string $with = null;
+    public readonly ?string $with;
 
     /**
      * 重写容器构造：实例由容器单例复用，属性数据不能留在对象身上.
@@ -335,6 +335,9 @@ abstract class BaseRequestDto extends FormRequest
      *
      * 这里直接写实例属性，不能走 unset：fromArray() 建的对象属性还在实例上，
      * 一旦 unset 就会落到 __set 存进协程上下文，批量场景的几个实例会互相覆盖。
+     *
+     * 属性均为 readonly 且无默认值：未提供的字段也必须写入 null 完成初始化，
+     * 否则后续读取会抛「must not be accessed before initialization」。
      * @param array<string, mixed> $data
      */
     protected function fillFrom(array $data): void
@@ -343,11 +346,8 @@ abstract class BaseRequestDto extends FormRequest
 
         foreach ($this->hydratablePropertyNames() as $name) {
             $value = data_get($data, $name, null);
-            if ($value === null) {
-                continue;
-            }
 
-            $this->{$name} = $this->castValue($value, $ref, $name);
+            $this->{$name} = $value === null ? null : $this->castValue($value, $ref, $name);
         }
     }
 

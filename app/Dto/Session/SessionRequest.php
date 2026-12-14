@@ -21,11 +21,11 @@ use App\Dto\BaseRequestDto;
  */
 class SessionRequest extends BaseRequestDto
 {
-    public ?int $id = null;
+    public readonly ?int $id;
 
-    public ?string $username = null;
+    public readonly ?string $username;
 
-    public ?array $ids = null;
+    public readonly ?array $ids;
 
     public function rules(): array
     {

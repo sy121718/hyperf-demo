@@ -21,37 +21,37 @@ use App\Dto\BaseRequestDto;
  */
 class AdminRequest extends BaseRequestDto
 {
-    public ?int $id = null;
+    public readonly ?int $id;
 
-    public ?string $username = null;
+    public readonly ?string $username;
 
-    public ?string $password = null;
+    public readonly ?string $password;
 
-    public ?string $name = null;
+    public readonly ?string $name;
 
-    public ?string $email = null;
+    public readonly ?string $email;
 
-    public ?string $phone = null;
+    public readonly ?string $phone;
 
-    public ?string $avatar = null;
+    public readonly ?string $avatar;
 
-    public ?int $status = null;
+    public readonly ?int $status;
 
-    public ?int $is_admin = null;
+    public readonly ?int $is_admin;
 
-    public ?array $role_ids = null;
+    public readonly ?array $role_ids;
 
-    public ?int $admin_id = null;
+    public readonly ?int $admin_id;
 
-    public ?string $new_password = null;
+    public readonly ?string $new_password;
 
-    public ?string $old_password = null;
+    public readonly ?string $old_password;
 
-    public ?int $session_id = null;
+    public readonly ?int $session_id;
 
-    public ?string $admin_code = null;
+    public readonly ?string $admin_code;
 
-    public ?array $role_codes = null;
+    public readonly ?array $role_codes;
 
     public function rules(): array
     {

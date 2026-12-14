@@ -26,7 +26,7 @@ class CacheRequest extends BaseRequestDto
      *
      * @var null|array<int, string>
      */
-    public ?array $modules = null;
+    public readonly ?array $modules;
 
     public function rules(): array
     {
