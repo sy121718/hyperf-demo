@@ -16,6 +16,8 @@ use App\Model\CronJob\SysCronJobModel;
 use Symfony\Component\Process\Process;
 use Throwable;
 
+use function Hyperf\Support\now;
+
 class Run
 {
     public function __construct(
@@ -35,6 +37,9 @@ class Run
             $process = new Process(explode(' ', $job->command));
             $process->setTimeout(120);
             $process->run();
+
+            // 记录本次执行时间，界面上的「上次执行时间」即此字段
+            $job->update(['last_sync_time' => now()->format('Y-m-d H:i:s.v')]);
 
             return [
                 'job_id' => $job->id,
