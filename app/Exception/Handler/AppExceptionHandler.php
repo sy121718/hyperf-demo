@@ -17,6 +17,7 @@ use Hyperf\Contract\StdoutLoggerInterface;
 use Hyperf\ExceptionHandler\ExceptionHandler;
 use Hyperf\HttpMessage\Exception\HttpException;
 use Hyperf\HttpMessage\Stream\SwooleStream;
+use Hyperf\RateLimit\Exception\RateLimitException;
 use Hyperf\Validation\ValidationException;
 use InvalidArgumentException;
 use Psr\Http\Message\ResponseInterface;
@@ -56,6 +57,10 @@ class AppExceptionHandler extends ExceptionHandler
                 405 => '请求方法不允许',
                 default => $throwable->getMessage() ?: '请求异常',
             };
+        } elseif ($throwable instanceof RateLimitException) {
+            // 限流触发：返回真实 429，前端可据此提示稍后再试
+            $httpStatus = $code = 429;
+            $message = '请求过于频繁，请稍后再试';
         } else {
             $this->logger->error(sprintf('%s[%s] in %s', $throwable->getMessage(), $throwable->getLine(), $throwable->getFile()));
             $this->logger->error($throwable->getTraceAsString());

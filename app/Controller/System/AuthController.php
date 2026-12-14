@@ -18,13 +18,32 @@ use App\Dto\Auth\LoginRequest;
 use App\Service\Admin\Auth as AuthAction;
 use App\Service\Admin\Permission as PermissionAction;
 use App\Service\Admin\Profile as ProfileAction;
+use Hyperf\Context\ApplicationContext;
+use Hyperf\Di\Aop\ProceedingJoinPoint;
+use Hyperf\HttpServer\Contract\RequestInterface;
+use Hyperf\RateLimit\Annotation\RateLimit;
 
 class AuthController extends AbstractController
 {
+    /**
+     * 登录限流：每个客户端 IP 独立令牌桶（容量 5、每秒补充 1 个），
+     * 防止同一 IP 跨账号暴力尝试；触发后由异常处理器返回 429。
+     */
+    #[RateLimit(create: 1, capacity: 5, key: [self::class, 'rateLimitKey'])]
     public function login(LoginRequest $request): array
     {
         $result = container()->get(AuthAction\Login::class)->handle($request);
         return $this->success($result, '登录成功');
+    }
+
+    /**
+     * 限流键：按客户端 IP 隔离.
+     */
+    public static function rateLimitKey(ProceedingJoinPoint $joinPoint): string
+    {
+        $request = ApplicationContext::getContainer()->get(RequestInterface::class);
+
+        return (string) ($request->getServerParams()['remote_addr'] ?? 'unknown');
     }
 
     public function logout(): array
