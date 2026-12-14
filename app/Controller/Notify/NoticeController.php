@@ -76,16 +76,15 @@ class NoticeController extends AbstractController
 
     public function markRead(NoticeRequest $request): array
     {
-        // 只能标记自己的通知，userId 由登录态决定，不接受请求体传入
-        container()->get(NoticeAction\MarkRead::class)->handle($request, (int) currentUser('id'));
+        // 只能标记自己的通知，userId 由 Action 内部从登录态取
+        container()->get(NoticeAction\MarkRead::class)->handle($request);
         return $this->success(null, '标记成功');
     }
 
     public function userNotices(NoticeRequest $request): array
     {
-        // 普通用户只能查自己的通知，userId 由登录态决定
-        $result = container()->get(NoticeAction\GetUserNotices::class)
-            ->handle($request, (int) currentUser('id'));
+        // 普通用户只能查自己的通知，userId 由 Action 内部从登录态取
+        $result = container()->get(NoticeAction\GetUserNotices::class)->handle($request);
         return $this->success(NoticeResponse::page($result), '获取成功');
     }
 

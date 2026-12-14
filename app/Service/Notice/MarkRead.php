@@ -27,12 +27,14 @@ class MarkRead
     /**
      * 标记通知已读.
      *
-     * userId 必须由调用方传登录态，不能取请求体：否则任何登录用户都能把
-     * 别人的通知刷成已读，并且会污染对方的未读数。
+     * userId 在 Action 内部从登录态取，不接受请求体：否则任何登录用户都能把
+     * 别人的通知刷成已读，并且会污染对方的未读数。内化后连控制器也传不进来，
+     * 这条保证是结构性的。
      */
-    public function handle(NoticeRequest $request, int $userId): bool
+    public function handle(NoticeRequest $request): bool
     {
         $noticeId = (int) $request->notice_id;
+        $userId = (int) currentUser('id');
 
         requireId($userId, '用户');
 

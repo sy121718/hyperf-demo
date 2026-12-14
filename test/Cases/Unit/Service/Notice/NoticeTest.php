@@ -143,8 +143,11 @@ class NoticeTest extends TestCase
             static fn (array $row) => $row['user_id'] === 1 && $row['notice_id'] === 1
         ))->andReturn(true);
 
+        // userId 由 Action 内部从登录态取，测试通过协程上下文提供
+        Context::set('auth_user', ['id' => 1, 'username' => 'tester', 'is_admin' => 0]);
+
         $action = new MarkRead($noticeModel, $readModel);
-        $this->assertTrue($action->handle(NoticeRequest::fromArray(['notice_id' => 1]), 1));
+        $this->assertTrue($action->handle(NoticeRequest::fromArray(['notice_id' => 1])));
     }
 
     public function testMarkReadAlreadyRead(): void
@@ -154,8 +157,11 @@ class NoticeTest extends TestCase
         $readModel = Mockery::mock(NoticeReadModel::class);
         $readModel->shouldReceive('where->where->exists')->andReturn(true);
 
+        // userId 由 Action 内部从登录态取，测试通过协程上下文提供
+        Context::set('auth_user', ['id' => 1, 'username' => 'tester', 'is_admin' => 0]);
+
         $action = new MarkRead($noticeModel, $readModel);
-        $this->assertTrue($action->handle(NoticeRequest::fromArray(['notice_id' => 1]), 1));
+        $this->assertTrue($action->handle(NoticeRequest::fromArray(['notice_id' => 1])));
     }
 
     public function testMarkReadZeroUserId(): void
@@ -163,14 +169,17 @@ class NoticeTest extends TestCase
         $noticeModel = Mockery::mock(NoticeModel::class);
         $readModel = Mockery::mock(NoticeReadModel::class);
 
+        // 登录态缺失（id=0）时由 requireId 抛异常
+        Context::set('auth_user', ['id' => 0, 'username' => 'tester', 'is_admin' => 0]);
+
         $action = new MarkRead($noticeModel, $readModel);
 
         $this->expectException(BusinessException::class);
-        $action->handle(NoticeRequest::fromArray(['notice_id' => 1]), 0);
+        $action->handle(NoticeRequest::fromArray(['notice_id' => 1]));
     }
 
     /**
-     * 请求体里伪造的 user_id 不能改变已读记录归属，必须以传入的登录用户为准.
+     * 请求体里伪造的 user_id 不能改变已读记录归属，必须以登录态用户为准.
      */
     public function testMarkReadIgnoresUserIdInRequestBody(): void
     {
@@ -183,10 +192,13 @@ class NoticeTest extends TestCase
             static fn (array $row) => $row['user_id'] === 7
         ))->andReturn(true);
 
+        // 请求体 user_id=999 被忽略，以登录态 id=7 为准
+        Context::set('auth_user', ['id' => 7, 'username' => 'tester', 'is_admin' => 0]);
+
         $action = new MarkRead($noticeModel, $readModel);
         $request = NoticeRequest::fromArray(['notice_id' => 1, 'user_id' => 999]);
 
-        $this->assertTrue($action->handle($request, 7));
+        $this->assertTrue($action->handle($request));
     }
 
     // ==================== GetUnreadCount ====================

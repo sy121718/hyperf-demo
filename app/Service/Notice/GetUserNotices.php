@@ -27,9 +27,13 @@ class GetUserNotices
 
     /**
      * 返回分页器本身，由响应层裁剪成 {total, list}.
+     *
+     * userId 在 Action 内部从登录态取，只用于标注 is_read，不接受请求体传入。
      */
-    public function handle(NoticeRequest $request, int $userId): LengthAwarePaginatorInterface
+    public function handle(NoticeRequest $request): LengthAwarePaginatorInterface
     {
+        $userId = (int) currentUser('id');
+
         $paginator = $this->noticeModel
             ->published()
             ->when($request->notice_type, fn ($q, $v) => $q->where('notice_type', $v))
