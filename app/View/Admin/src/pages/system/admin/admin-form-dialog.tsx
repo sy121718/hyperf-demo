@@ -1,8 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { z } from "zod";
+import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { Button } from "@rbac/ui/components/ui/button";
@@ -14,58 +13,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@rbac/ui/components/ui/dialog";
-import { Input } from "@rbac/ui/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@rbac/ui/components/ui/select";
 import { SubmitButton } from "@/components/shared/submit-button";
-import { FormField } from "@/components/shared/form-field";
-import { SearchableMultiSelect } from "@/components/shared/searchable-multi-select";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { createAdmin, getAdminInfo, updateAdmin } from "@/api/admin";
 import { getRoleOptions } from "@/api/role";
+import { ApiError } from "@/lib/http";
 import { queryKeys } from "@/lib/query-keys";
-
-/**
- * 管理员表单。
- *
- * 新建必填用户名与密码；编辑时密码留空表示不修改（后端也这么处理）。
- * is_admin 不在这里改——超管只由初始化脚本产生，接口层也会拒绝。
- */
-const schema = z
-  .object({
-    username: z.string().min(3, "用户名至少 3 个字符").max(50),
-    password: z.string().max(100),
-    name: z.string().max(50),
-    email: z.string().max(100),
-    phone: z.string().max(20),
-    status: z.union([z.literal(0), z.literal(1)]),
-    role_ids: z.array(z.number()),
-  })
-  .superRefine((values, ctx) => {
-    // 只在有输入时校验格式，空串代表清空该字段
-    if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
-      ctx.addIssue({ code: "custom", path: ["email"], message: "邮箱格式不正确" });
-    }
-    if (values.password && values.password.length < 6) {
-      ctx.addIssue({ code: "custom", path: ["password"], message: "密码至少 6 位" });
-    }
-  });
-
-type FormValues = z.infer<typeof schema>;
-
-const DEFAULT_VALUES: FormValues = {
-  username: "",
-  password: "",
-  name: "",
-  email: "",
-  phone: "",
-  status: 1,
-  role_ids: [],
-};
+import { AdminFormFields } from "./admin-form-fields";
+import { ADMIN_FORM_DEFAULTS, adminFormSchema, type AdminFormValues } from "./admin-form-schema";
 
 export interface AdminFormDialogProps {
   open: boolean;
@@ -73,42 +28,44 @@ export interface AdminFormDialogProps {
   adminId?: number;
 }
 
+/** 普通管理员编辑入口；超管身份只由初始化脚本维护。 */
 export function AdminFormDialog({ open, onOpenChange, adminId }: AdminFormDialogProps) {
   const queryClient = useQueryClient();
   const isEdit = adminId !== undefined;
-
-  const { data: roleOptions } = useQuery({
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const rolesQuery = useQuery({
     queryKey: queryKeys.role.options,
     queryFn: getRoleOptions,
+    enabled: open,
     staleTime: 5 * 60_000,
   });
-
-  const {
-    register,
-    handleSubmit,
-    reset,
-    watch,
-    setValue,
-    formState: { errors },
-  } = useForm<FormValues>({
-    resolver: zodResolver(schema),
-    defaultValues: DEFAULT_VALUES,
+  const detailQuery = useQuery({
+    queryKey: queryKeys.admin.detail(adminId ?? 0),
+    queryFn: adminId === undefined ? skipToken : () => getAdminInfo(adminId),
+    enabled: open && isEdit,
+    // 编辑时先取最新资料，且不因聚焦或网络重连重置正在输入的内容。
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
+  const form = useForm<AdminFormValues>({
+    resolver: zodResolver(adminFormSchema),
+    defaultValues: ADMIN_FORM_DEFAULTS,
+  });
+  const { reset } = form;
+  // 在渲染时订阅，否则只在关闭回调里读取会漏掉脏状态更新。
+  const { isDirty } = form.formState;
+  const detailReady = !isEdit || (detailQuery.isSuccess && !detailQuery.isFetching);
 
   useEffect(() => {
     if (!open) {
+      setDiscardOpen(false);
       return;
     }
     if (!isEdit) {
-      reset(DEFAULT_VALUES);
-      return;
-    }
-
-    let cancelled = false;
-    void getAdminInfo(adminId).then((detail) => {
-      if (cancelled) {
-        return;
-      }
+      reset(ADMIN_FORM_DEFAULTS);
+    } else if (detailQuery.data && !detailQuery.isFetching) {
+      const detail = detailQuery.data;
       reset({
         username: detail.username,
         password: "",
@@ -118,15 +75,12 @@ export function AdminFormDialog({ open, onOpenChange, adminId }: AdminFormDialog
         status: detail.status,
         role_ids: detail.roles.map((role) => role.id),
       });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [open, isEdit, adminId, reset]);
+    }
+  }, [open, isEdit, detailQuery.data, detailQuery.isFetching, reset]);
 
   const mutation = useMutation({
-    mutationFn: (values: FormValues) => {
-      // 空串一律转 undefined，避免后端把空字符串当有效值写库
+    mutationFn: (values: AdminFormValues) => {
+      // 保持原有接口契约：空串不提交，编辑密码留空表示不修改。
       const base = {
         username: values.username,
         name: values.name || undefined,
@@ -135,7 +89,6 @@ export function AdminFormDialog({ open, onOpenChange, adminId }: AdminFormDialog
         status: values.status,
         role_ids: values.role_ids,
       };
-
       return isEdit
         ? updateAdmin(adminId, { ...base, password: values.password || undefined })
         : createAdmin({ ...base, password: values.password });
@@ -145,102 +98,87 @@ export function AdminFormDialog({ open, onOpenChange, adminId }: AdminFormDialog
       void queryClient.invalidateQueries({ queryKey: queryKeys.admin.all });
       onOpenChange(false);
     },
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === 422) {
+        for (const name of adminFormSchema.keyof().options) {
+          const message = error.errors?.[name]?.[0];
+          if (message) {
+            form.setError(name, { type: "server", message });
+          }
+        }
+      }
+    },
   });
 
-  const status = watch("status");
-  const roleIds = watch("role_ids");
-
-  const onSubmit = handleSubmit((values) => {
+  const handleOpenChange = (nextOpen: boolean) => {
+    // 所有关闭入口（取消、叉号、遮罩、Esc）共用同一套保护。
+    if (mutation.isPending) return;
+    if (!nextOpen && isDirty && detailReady) {
+      setDiscardOpen(true);
+      return;
+    }
+    onOpenChange(nextOpen);
+  };
+  const onSubmit = form.handleSubmit((values) => {
+    if (mutation.isPending || !detailReady) return;
     if (!isEdit && values.password.length < 6) {
-      toast.error("密码至少 6 位");
+      form.setError("password", { type: "validate", message: "密码至少 6 位" }, { shouldFocus: true });
       return;
     }
     mutation.mutate(values);
   });
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{isEdit ? "编辑管理员" : "新增管理员"}</DialogTitle>
-          <DialogDescription>
-            {isEdit ? "密码留空表示不修改。" : "新建的管理员默认为普通管理员。"}
-          </DialogDescription>
-        </DialogHeader>
-
-        <form className="space-y-3" onSubmit={onSubmit}>
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="用户名" htmlFor="username" required error={errors.username?.message}>
-              <Input id="username" autoComplete="off" {...register("username")} />
-            </FormField>
-            <FormField
-              label={isEdit ? "新密码" : "密码"}
-              htmlFor="password"
-              required={!isEdit}
-              error={errors.password?.message}
-            >
-              <Input
-                id="password"
-                type="password"
-                autoComplete="new-password"
-                placeholder={isEdit ? "留空不修改" : "至少 6 位"}
-                {...register("password")}
-              />
-            </FormField>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="姓名" htmlFor="name" error={errors.name?.message}>
-              <Input id="name" {...register("name")} />
-            </FormField>
-            <FormField label="状态" error={errors.status?.message}>
-              <Select
-                value={String(status)}
-                onValueChange={(value) => setValue("status", Number(value) === 1 ? 1 : 0)}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="1">启用</SelectItem>
-                  <SelectItem value="0">禁用</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="邮箱" htmlFor="email" error={errors.email?.message}>
-              <Input id="email" type="email" {...register("email")} />
-            </FormField>
-            <FormField label="手机号" htmlFor="phone" error={errors.phone?.message}>
-              <Input id="phone" {...register("phone")} />
-            </FormField>
-          </div>
-
-          <FormField label="角色" hint="不选则没有任何角色权限">
-            <SearchableMultiSelect
-              options={(roleOptions ?? []).map((option) => ({
-                value: String(option.value),
-                label: option.label,
-                hint: option.code,
-              }))}
-              value={roleIds.map(String)}
-              onChange={(next) => setValue("role_ids", next.map(Number))}
-              placeholder="选择角色"
-            />
-          </FormField>
-
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              取消
-            </Button>
-            <SubmitButton type="submit" pending={mutation.isPending}>
-              {"保存"}
-            </SubmitButton>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{isEdit ? "编辑管理员" : "新增管理员"}</DialogTitle>
+            <DialogDescription>
+              {isEdit ? "密码留空表示不修改。" : "新建的管理员默认为普通管理员。"}
+            </DialogDescription>
+          </DialogHeader>
+          {!detailReady ? (
+            detailQuery.isError ? (
+              <div role="alert" className="space-y-3 py-4 text-center text-sm text-muted-foreground">
+                <p>管理员资料加载失败，请重试后再编辑。</p>
+                <Button variant="outline" onClick={() => void detailQuery.refetch()}>重新加载</Button>
+              </div>
+            ) : <p role="status" className="py-4 text-sm text-muted-foreground">加载管理员资料…</p>
+          ) : (
+            <form className="space-y-4" noValidate onSubmit={onSubmit} aria-busy={mutation.isPending}>
+              {rolesQuery.isError ? (
+                <div role="alert" className="text-sm text-muted-foreground">
+                  角色选项加载失败，现有分配保持不变。
+                  <Button type="button" variant="link" onClick={() => void rolesQuery.refetch()}>重试</Button>
+                </div>
+              ) : null}
+              <fieldset disabled={mutation.isPending} className="min-w-0">
+                <AdminFormFields
+                  form={form}
+                  isEdit={isEdit}
+                  roleOptions={rolesQuery.data ?? []}
+                  rolesDisabled={!rolesQuery.isSuccess || mutation.isPending}
+                />
+              </fieldset>
+              <DialogFooter>
+                <Button type="button" variant="outline" disabled={mutation.isPending} onClick={() => handleOpenChange(false)}>取消</Button>
+                <SubmitButton type="submit" pending={mutation.isPending}>保存</SubmitButton>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+      <ConfirmDialog
+        open={discardOpen}
+        onOpenChange={setDiscardOpen}
+        title="放弃未保存的修改？"
+        description="关闭后，本次填写的内容将不会保存。"
+        confirmText="放弃修改"
+        cancelText="继续编辑"
+        destructive
+        onConfirm={() => onOpenChange(false)}
+      />
+    </>
   );
 }

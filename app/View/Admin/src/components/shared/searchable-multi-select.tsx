@@ -25,6 +25,10 @@ export interface MultiSelectOption {
 }
 
 export interface SearchableMultiSelectProps {
+  /** 透传给触发按钮，供表单标签、提示和错误信息建立关联。 */
+  id?: string;
+  "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
   options: MultiSelectOption[];
   value: string[];
   onChange: (value: string[]) => void;
@@ -35,6 +39,9 @@ export interface SearchableMultiSelectProps {
 }
 
 export function SearchableMultiSelect({
+  id,
+  "aria-describedby": ariaDescribedBy,
+  "aria-invalid": ariaInvalid,
   options,
   value,
   onChange,
@@ -75,6 +82,9 @@ export function SearchableMultiSelect({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
+          id={id}
+          aria-describedby={ariaDescribedBy}
+          aria-invalid={ariaInvalid}
           type="button"
           variant="outline"
           disabled={disabled}
