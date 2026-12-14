@@ -11,6 +11,7 @@ import {
 } from "@rbac/ui/components/ui/table";
 import { Skeleton } from "@rbac/ui/components/ui/skeleton";
 import { Button } from "@rbac/ui/components/ui/button";
+import type { ListDensity } from "@/lib/use-list-display";
 
 /**
  * 树形表格展示壳。
@@ -40,10 +41,20 @@ export interface TreeTableProps<T> {
   loading?: boolean;
   emptyText?: string;
   depth?: number;
+  /** 行高密度，递归子节点沿用同一取值 */
+  density?: ListDensity;
 }
 
 function alignClass(align?: "left" | "right" | "center"): string {
   return align === "right" ? "text-right" : align === "center" ? "text-center" : "";
+}
+
+/** 表头与行高随密度切换，紧凑模式压缩纵向留白 */
+function densityClasses(density: ListDensity): { head: string; cell: string } {
+  // 表头高度覆盖 TableHead 默认的 h-10，由 cn 的类名合并保证后者生效
+  return density === "compact"
+    ? { head: "h-9", cell: "py-1.5" }
+    : { head: "h-11", cell: "py-3" };
 }
 
 export function TreeTable<T>({
@@ -56,7 +67,10 @@ export function TreeTable<T>({
   loading = false,
   emptyText = "暂无数据",
   depth = 0,
+  density = "comfortable",
 }: TreeTableProps<T>) {
+  const spacing = densityClasses(density);
+
   if (loading) {
     return (
       <div className="overflow-x-auto rounded-xl border bg-card shadow-sm">
@@ -64,7 +78,7 @@ export function TreeTable<T>({
           <TableHeader>
             <TableRow>
               {columns.map((column) => (
-                <TableHead key={column.key} className={column.className}>
+                <TableHead key={column.key} className={`${spacing.head} ${column.className ?? ""}`}>
                   {column.header}
                 </TableHead>
               ))}
@@ -74,7 +88,7 @@ export function TreeTable<T>({
             {Array.from({ length: 5 }, (_, index) => (
               <TableRow key={`skeleton-${index}`}>
                 {columns.map((column) => (
-                  <TableCell key={column.key}>
+                  <TableCell key={column.key} className={spacing.cell}>
                     <Skeleton className="h-4 w-full max-w-40" />
                   </TableCell>
                 ))}
@@ -102,7 +116,7 @@ export function TreeTable<T>({
             {columns.map((column) => (
               <TableHead
                 key={column.key}
-                className={`h-11 text-xs font-medium tracking-wide text-muted-foreground uppercase ${column.className ?? ""} ${alignClass(column.align)}`}
+                className={`${spacing.head} text-xs font-medium tracking-wide text-muted-foreground uppercase ${column.className ?? ""} ${alignClass(column.align)}`}
               >
                 {column.header}
               </TableHead>
@@ -125,6 +139,7 @@ export function TreeTable<T>({
                   childrenOf={childrenOf}
                   expandedIds={expandedIds}
                   onToggleChild={onToggle}
+                  density={density}
                 />
               </Fragment>
             );
@@ -155,14 +170,16 @@ function TreeRow<T>({
   childrenOf,
   expandedIds,
   onToggleChild,
+  density = "comfortable",
 }: TreeRowProps<T>) {
   const children = childrenOf(node) ?? [];
+  const spacing = densityClasses(density);
 
   return (
     <>
       <TableRow>
         {columns.map((column, index) => (
-          <TableCell key={column.key} className={`py-3 ${alignClass(column.align)}`}>
+          <TableCell key={column.key} className={`${spacing.cell} ${alignClass(column.align)}`}>
             {index === 0 ? (
               <div className="flex items-center" style={{ paddingLeft: depth * 16 }}>
                 {hasChildren ? (
@@ -203,6 +220,7 @@ function TreeRow<T>({
                   childrenOf={childrenOf}
                   expandedIds={expandedIds}
                   onToggleChild={onToggleChild}
+                  density={density}
                 />
               </Fragment>
             );

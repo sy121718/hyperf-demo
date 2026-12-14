@@ -21,7 +21,9 @@ import { ListScopeTabs } from "@/components/shared/list-scope-tabs";
 import type { DataTableColumn } from "@/components/shared/data-table";
 import { ResponsiveDataList } from "@/components/shared/responsive-data-list";
 import { ListToolbar } from "@/components/shared/list-toolbar";
+import { ListDisplayControls } from "@/components/shared/list-display-controls";
 import { UploadAttachmentDialog } from "@/pages/system/attachment/upload-dialog";
+import ForbiddenPage from "@/pages/forbidden";
 import { deleteAttachment, getAttachmentList } from "@/api/attachment";
 import { formatDateTime, formatFileSize } from "@/lib/format";
 import { useListState } from "@/lib/list";
@@ -46,7 +48,7 @@ export default function AttachmentPage() {
   const effectiveScope: ListScope = canViewAll ? scope : "mine";
 
   // scope 切换会改变接口，必须把 scope 拼进 key，避免「全部/我的」共用缓存
-  const { items, total, loading, refreshing, loadingMore, hasNextPage, sentinelRef, isMobile } =
+  const { items, total, loading, error, onRetry, refreshing, loadingMore, hasNextPage, sentinelRef, isMobile, display } =
     useResponsiveList<AttachmentRow>({
       queryKey: [...queryKeys.attachment.all, effectiveScope],
       fetcher: (params) => getAttachmentList(effectiveScope, params),
@@ -175,6 +177,11 @@ export default function AttachmentPage() {
   const hasActiveFilters =
     listState.filters.file_type !== undefined || listState.filters.status !== undefined;
 
+  // 禁用查询表示没有列表权限，不能当成接口成功但没有数据。
+  if (!canViewAll && !canViewMine) {
+    return <ForbiddenPage />;
+  }
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -191,6 +198,7 @@ export default function AttachmentPage() {
         onReset={listState.reset}
         hasActiveFilters={hasActiveFilters}
         summary={<Badge variant="secondary">共 {total} 个附件</Badge>}
+        displayControls={<ListDisplayControls columns={columns} display={display} />}
         leading={
           <ListScopeTabs
             scope={scope}
@@ -209,11 +217,14 @@ export default function AttachmentPage() {
         items={items}
         total={total}
         loading={loading}
+        error={error}
+        onRetry={onRetry}
         refreshing={refreshing}
         loadingMore={loadingMore}
         hasNextPage={hasNextPage}
         sentinelRef={sentinelRef}
         isMobile={isMobile}
+        display={display}
         rowKey={(row) => row.id}
         emptyText="还没有附件，点上方登记"
         page={listState.page}

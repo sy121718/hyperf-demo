@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { ListDensity } from "@/lib/use-list-display";
 
 import {
   Table,
@@ -8,6 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from "@rbac/ui/components/ui/table";
+import { Button } from "@rbac/ui/components/ui/button";
 import { Skeleton } from "@rbac/ui/components/ui/skeleton";
 
 /**
@@ -45,8 +47,12 @@ export interface DataTableProps<T> {
   loading?: boolean;
   /** 空态文案，默认「暂无数据」 */
   emptyText?: string;
+  /** 请求失败时显示错误态，而不是误导为无数据 */
+  error?: boolean;
+  onRetry?: () => void;
   /** 每页条数，用于 loading 时占位骨架行数 */
   skeletonRows?: number;
+  density?: ListDensity;
 }
 
 function alignClass(align: DataTableColumn<unknown>["align"]): string {
@@ -59,7 +65,10 @@ export function DataTable<T>({
   rowKey,
   loading = false,
   emptyText = "暂无数据",
+  error = false,
+  onRetry,
   skeletonRows = 5,
+  density = "comfortable",
 }: DataTableProps<T>) {
   return (
     <div className="overflow-x-auto rounded-xl border bg-card shadow-sm">
@@ -69,7 +78,7 @@ export function DataTable<T>({
             {columns.map((column) => (
               <TableHead
                 key={column.key}
-                className={`h-11 text-xs font-medium tracking-wide text-muted-foreground uppercase ${column.className ?? ""} ${alignClass(column.align)}`}
+                className={`${density === "compact" ? "h-9" : "h-11"} text-xs font-medium tracking-wide text-muted-foreground uppercase ${column.className ?? ""} ${alignClass(column.align)}`}
               >
                 {column.header}
               </TableHead>
@@ -87,6 +96,19 @@ export function DataTable<T>({
                 ))}
               </TableRow>
             ))
+          ) : error ? (
+            <TableRow>
+              <TableCell colSpan={columns.length} className="h-32 text-center">
+                <div role="alert" className="flex flex-col items-center gap-2 text-sm text-muted-foreground">
+                  <span>加载失败，请重试</span>
+                  {onRetry ? (
+                    <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+                      重新加载
+                    </Button>
+                  ) : null}
+                </div>
+              </TableCell>
+            </TableRow>
           ) : rows.length === 0 ? (
             <TableRow>
               <TableCell colSpan={columns.length} className="h-24 text-center text-muted-foreground">
@@ -97,7 +119,7 @@ export function DataTable<T>({
             rows.map((row) => (
               <TableRow key={rowKey(row)} className="transition-colors">
                 {columns.map((column) => (
-                  <TableCell key={column.key} className={`py-3 ${alignClass(column.align)}`}>
+                  <TableCell key={column.key} className={`${density === "compact" ? "py-1.5" : "py-3"} ${alignClass(column.align)}`}>
                     {column.cell
                       ? column.cell(row)
                       : String((row as Record<string, unknown>)[column.key] ?? "-")}

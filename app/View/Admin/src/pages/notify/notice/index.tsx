@@ -19,8 +19,10 @@ import { ListScopeTabs, type ListScope } from "@/components/shared/list-scope-ta
 import type { DataTableColumn } from "@/components/shared/data-table";
 import { ResponsiveDataList } from "@/components/shared/responsive-data-list";
 import { ListToolbar } from "@/components/shared/list-toolbar";
+import { ListDisplayControls } from "@/components/shared/list-display-controls";
 import { NoticeFormDialog } from "@/pages/notify/notice/notice-form-dialog";
 import { NoticePreviewDialog } from "@/pages/notify/notice/notice-preview-dialog";
+import ForbiddenPage from "@/pages/forbidden";
 import {
   deleteNotice,
   getNoticeList,
@@ -64,7 +66,7 @@ export default function NoticePage() {
   const effectiveScope: ListScope = canViewAll ? scope : "mine";
 
   // scope 决定调哪个接口，拼进 key 才能让「全部/我的」各自缓存
-  const { items, total, loading, refreshing, loadingMore, hasNextPage, sentinelRef, isMobile } =
+  const { items, total, loading, error, onRetry, refreshing, loadingMore, hasNextPage, sentinelRef, isMobile, display } =
     useResponsiveList<NoticeRow>({
       queryKey: [...queryKeys.notice.all, effectiveScope],
       fetcher: (params) => getNoticeList(effectiveScope, params),
@@ -261,6 +263,11 @@ export default function NoticePage() {
   const hasActiveFilters =
     listState.filters.notice_type !== undefined || listState.filters.status !== undefined;
 
+  // 禁用查询表示没有列表权限，不能当成接口成功但没有数据。
+  if (!canViewAll && !canViewMine) {
+    return <ForbiddenPage />;
+  }
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -277,6 +284,7 @@ export default function NoticePage() {
         onReset={listState.reset}
         hasActiveFilters={hasActiveFilters}
         summary={<Badge variant="secondary">共 {total} 条</Badge>}
+        displayControls={<ListDisplayControls columns={columns} display={display} />}
         leading={
           <ListScopeTabs
             scope={scope}
@@ -295,11 +303,14 @@ export default function NoticePage() {
         items={items}
         total={total}
         loading={loading}
+        error={error}
+        onRetry={onRetry}
         refreshing={refreshing}
         loadingMore={loadingMore}
         hasNextPage={hasNextPage}
         sentinelRef={sentinelRef}
         isMobile={isMobile}
+        display={display}
         rowKey={(row) => row.id}
         emptyText="还没有公告，点上方新建"
         page={listState.page}

@@ -19,6 +19,7 @@ import { RowActions } from "@/components/shared/row-actions";
 import type { DataTableColumn } from "@/components/shared/data-table";
 import { ResponsiveDataList } from "@/components/shared/responsive-data-list";
 import { ListToolbar } from "@/components/shared/list-toolbar";
+import { ListDisplayControls } from "@/components/shared/list-display-controls";
 import { TemplateFormDialog } from "@/pages/notify/email/template/template-form-dialog";
 import { deleteEmailTemplate, getEmailTemplates } from "@/api/email";
 import { formatDateTime } from "@/lib/format";
@@ -38,7 +39,7 @@ export default function EmailTemplatePage() {
   const canUpdate = usePermission("email:template-update");
   const canDelete = usePermission("email:template-delete");
 
-  const { items, total, loading, refreshing, loadingMore, hasNextPage, sentinelRef, isMobile } =
+  const { items, total, loading, error, onRetry, refreshing, loadingMore, hasNextPage, sentinelRef, isMobile, display } =
     useResponsiveList<EmailTemplateRow>({
       queryKey: [...queryKeys.email.all, "templates"],
       fetcher: getEmailTemplates,
@@ -200,6 +201,7 @@ export default function EmailTemplatePage() {
         onReset={listState.reset}
         hasActiveFilters={hasActiveFilters}
         summary={<Badge variant="secondary">共 {total} 个模板</Badge>}
+        displayControls={<ListDisplayControls columns={columns} display={display} />}
       />
 
       <ResponsiveDataList
@@ -207,11 +209,14 @@ export default function EmailTemplatePage() {
         items={items}
         total={total}
         loading={loading}
+        error={error}
+        onRetry={onRetry}
         refreshing={refreshing}
         loadingMore={loadingMore}
         hasNextPage={hasNextPage}
         sentinelRef={sentinelRef}
         isMobile={isMobile}
+        display={display}
         rowKey={(row) => row.id}
         emptyText="还没有邮件模板"
         page={listState.page}

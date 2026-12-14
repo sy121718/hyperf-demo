@@ -19,6 +19,7 @@ import { RowActions } from "@/components/shared/row-actions";
 import type { DataTableColumn } from "@/components/shared/data-table";
 import { ResponsiveDataList } from "@/components/shared/responsive-data-list";
 import { ListToolbar } from "@/components/shared/list-toolbar";
+import { ListDisplayControls } from "@/components/shared/list-display-controls";
 import { ConfigFormDialog } from "@/pages/system/config/config-form-dialog";
 import { deleteConfig, getConfigList } from "@/api/config";
 import { formatDateTime } from "@/lib/format";
@@ -38,7 +39,7 @@ export default function ConfigPage() {
   const canUpdate = usePermission("config:update");
   const canDelete = usePermission("config:delete");
 
-  const { items, total, loading, refreshing, loadingMore, hasNextPage, sentinelRef, isMobile } =
+  const { items, total, loading, error, onRetry, refreshing, loadingMore, hasNextPage, sentinelRef, isMobile, display } =
     useResponsiveList<ConfigRow>({
       queryKey: queryKeys.config.all,
       fetcher: getConfigList,
@@ -185,6 +186,7 @@ export default function ConfigPage() {
         onReset={listState.reset}
         hasActiveFilters={listState.filters.status !== undefined}
         summary={<Badge variant="secondary">共 {total} 组</Badge>}
+        displayControls={<ListDisplayControls columns={columns} display={display} />}
       />
 
       <ResponsiveDataList
@@ -192,11 +194,14 @@ export default function ConfigPage() {
         items={items}
         total={total}
         loading={loading}
+        error={error}
+        onRetry={onRetry}
         refreshing={refreshing}
         loadingMore={loadingMore}
         hasNextPage={hasNextPage}
         sentinelRef={sentinelRef}
         isMobile={isMobile}
+        display={display}
         rowKey={(row) => row.id}
         emptyText="还没有配置分组"
         page={listState.page}

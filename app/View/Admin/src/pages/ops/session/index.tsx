@@ -13,6 +13,8 @@ import { ListScopeTabs, type ListScope } from "@/components/shared/list-scope-ta
 import type { DataTableColumn } from "@/components/shared/data-table";
 import { ResponsiveDataList } from "@/components/shared/responsive-data-list";
 import { ListToolbar } from "@/components/shared/list-toolbar";
+import { ListDisplayControls } from "@/components/shared/list-display-controls";
+import ForbiddenPage from "@/pages/forbidden";
 import {
   cleanExpiredSessions,
   getSessionList,
@@ -38,7 +40,7 @@ export default function SessionPage() {
   const effectiveScope: ListScope = canViewAll ? scope : "mine";
 
   // scope 决定接口，拼进 key 让「全部/我的」分开缓存
-  const { items, total, loading, refreshing, loadingMore, hasNextPage, sentinelRef, isMobile } =
+  const { items, total, loading, error, onRetry, refreshing, loadingMore, hasNextPage, sentinelRef, isMobile, display } =
     useResponsiveList<SessionRow>({
       queryKey: [...queryKeys.session.all, effectiveScope],
       fetcher: (params) => getSessionList(effectiveScope, params),
@@ -140,6 +142,11 @@ export default function SessionPage() {
     },
   ];
 
+  // 禁用查询表示没有列表权限，不能当成接口成功但没有数据。
+  if (!canViewAll && !canViewMine) {
+    return <ForbiddenPage />;
+  }
+
   // 会话列表没有业务筛选字段，只保留搜索与作用域切换
   return (
     <div className="space-y-4">
@@ -154,6 +161,7 @@ export default function SessionPage() {
         searchPlaceholder="搜索用户名"
         onReset={listState.reset}
         summary={<Badge variant="secondary">共 {total} 个会话</Badge>}
+        displayControls={<ListDisplayControls columns={columns} display={display} />}
         leading={
           <ListScopeTabs
             scope={scope}
@@ -188,11 +196,14 @@ export default function SessionPage() {
         items={items}
         total={total}
         loading={loading}
+        error={error}
+        onRetry={onRetry}
         refreshing={refreshing}
         loadingMore={loadingMore}
         hasNextPage={hasNextPage}
         sentinelRef={sentinelRef}
         isMobile={isMobile}
+        display={display}
         rowKey={(row) => row.id}
         emptyText="当前没有在线会话"
         page={listState.page}

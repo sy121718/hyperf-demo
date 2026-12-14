@@ -12,13 +12,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@rbac/ui/components/ui/select";
-import { PageHeader } from "@/components/shared/page-header";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { RowActions } from "@/components/shared/row-actions";
 import type { DataTableColumn } from "@/components/shared/data-table";
 import { ResponsiveDataList } from "@/components/shared/responsive-data-list";
 import { ListToolbar } from "@/components/shared/list-toolbar";
+import { ListDisplayControls } from "@/components/shared/list-display-controls";
 import { AdminFormDialog } from "@/pages/system/admin/admin-form-dialog";
 import { ResetPasswordDialog } from "@/pages/system/admin/reset-password-dialog";
 import { banAdmin, deleteAdmin, getAdminList, unbanAdmin } from "@/api/admin";
@@ -43,7 +43,7 @@ export default function AdminPage() {
   const canBan = usePermission("admin:ban");
 
   // 桌面端服务端分页、手机端无限滚动，同一份筛选参数
-  const { items, total, loading, refreshing, loadingMore, hasNextPage, sentinelRef, isMobile } =
+  const { items, total, loading, error, onRetry, refreshing, loadingMore, hasNextPage, sentinelRef, isMobile, display } =
     useResponsiveList<AdminRow>({
       queryKey: queryKeys.admin.all,
       fetcher: getAdminList,
@@ -77,14 +77,14 @@ export default function AdminPage() {
       {canUpdate ? (
         <Button
           variant="ghost"
-          size="icon-sm"
-          title="编辑"
+          size="sm"
           onClick={() => {
             setEditingId(row.id);
             setFormOpen(true);
           }}
         >
           <Pencil />
+          编辑
         </Button>
       ) : null}
       {canReset ? (
@@ -132,7 +132,12 @@ export default function AdminPage() {
   );
 
   const columns: DataTableColumn<AdminRow>[] = [
-    { key: "username", header: "用户名", mobile: "title" },
+    {
+      key: "username",
+      header: "用户名",
+      mobile: "title",
+      cell: (row) => <span className="font-semibold">{row.username}</span>,
+    },
     { key: "name", header: "姓名", cell: (row) => row.name || "-" },
     {
       key: "is_admin",
@@ -197,41 +202,58 @@ export default function AdminPage() {
     </Button>
   ) : null;
 
+  const hasStatusFilter = listState.filters.status !== undefined;
+  const hasActiveFilters = hasStatusFilter || listState.search.trim().length > 0;
+
   return (
-    <div className="space-y-4">
-      <PageHeader
-        title="管理员"
-        description="超管仅由初始化脚本产生，不能在界面上创建或删除。"
-      />
+    <div className="space-y-5">
+      <header className="space-y-1.5">
+        <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">管理员</h1>
+        <p className="text-sm text-muted-foreground">超级管理员只能通过初始化脚本创建，不能在此新增或删除。</p>
+      </header>
 
-      <ListToolbar
-        search={listState.search}
-        onSearchChange={listState.setSearch}
-        searchPlaceholder="搜索用户名 / 姓名 / 邮箱 / 手机号"
-        createButton={createButton}
-        filters={statusFilter}
-        onReset={listState.reset}
-        hasActiveFilters={listState.filters.status !== undefined}
-        summary={<Badge variant="secondary">共 {total} 人</Badge>}
-      />
+      {/* 桌面将筛选、操作与结果收进同一工作区；内容不裁切，操作栏仍沿主滚动区吸顶。 */}
+      <section aria-label="管理员列表" className="space-y-3 md:rounded-2xl md:border md:bg-card md:px-6 md:py-4 md:shadow-sm lg:px-8">
+        <ListToolbar
+          search={listState.search}
+          onSearchChange={listState.setSearch}
+          searchPlaceholder="搜索账号、姓名或联系方式"
+          createButton={createButton}
+          filters={statusFilter}
+          onReset={listState.reset}
+          hasActiveFilters={hasStatusFilter}
+          summary={
+            <span role="status" className="tabular-nums">
+              {refreshing || loading ? "正在加载…" : error ? null : `${hasActiveFilters ? "筛选结果：" : "共 "}${total} 人`}
+            </span>
+          }
+          displayControls={<ListDisplayControls columns={columns} display={display} />}
+        />
 
-      <ResponsiveDataList
-        columns={columns}
-        items={items}
-        total={total}
-        loading={loading}
-        refreshing={refreshing}
-        loadingMore={loadingMore}
-        hasNextPage={hasNextPage}
-        sentinelRef={sentinelRef}
-        isMobile={isMobile}
-        rowKey={(row) => row.id}
-        emptyText="还没有管理员"
-        page={listState.page}
-        limit={listState.limit}
-        onPageChange={listState.setPage}
-        onLimitChange={listState.setLimit}
-      />
+        {/* 首次呈现和切换视图时淡入；筛选、分页不重播，尊重系统减少动态效果设置。 */}
+        <div key={isMobile ? "mobile" : display.view} className="space-y-3 motion-safe:md:animate-in motion-safe:md:fade-in motion-safe:md:duration-150">
+          <ResponsiveDataList
+            columns={columns}
+            items={items}
+            total={total}
+            loading={loading}
+            error={error}
+            onRetry={onRetry}
+            refreshing={refreshing}
+            loadingMore={loadingMore}
+            hasNextPage={hasNextPage}
+            sentinelRef={sentinelRef}
+            isMobile={isMobile}
+            display={display}
+            rowKey={(row) => row.id}
+            emptyText={hasActiveFilters ? "没有匹配的管理员，可调整筛选条件或重置后重试。" : "还没有管理员"}
+            page={listState.page}
+            limit={listState.limit}
+            onPageChange={listState.setPage}
+            onLimitChange={listState.setLimit}
+          />
+        </div>
+      </section>
 
       <AdminFormDialog open={formOpen} onOpenChange={setFormOpen} adminId={editingId} />
 

@@ -41,6 +41,7 @@ export function SearchInput({
       <Search className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
       <Input
         value={draft}
+        aria-label={placeholder}
         placeholder={placeholder}
         className="pl-8"
         onChange={(event) => setDraft(event.target.value)}

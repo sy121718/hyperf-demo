@@ -19,6 +19,7 @@ import { RowActions } from "@/components/shared/row-actions";
 import type { DataTableColumn } from "@/components/shared/data-table";
 import { ResponsiveDataList } from "@/components/shared/responsive-data-list";
 import { ListToolbar } from "@/components/shared/list-toolbar";
+import { ListDisplayControls } from "@/components/shared/list-display-controls";
 import { CronJobFormDialog } from "@/pages/system/cron-job/cron-job-form-dialog";
 import { RunResultDialog } from "@/pages/system/cron-job/run-result-dialog";
 import { deleteCronJob, getCronJobList, runCronJob } from "@/api/cron-job";
@@ -41,7 +42,7 @@ export default function CronJobPage() {
   const canDelete = usePermission("cron-job:delete");
   const canRun = usePermission("cron-job:run");
 
-  const { items, total, loading, refreshing, loadingMore, hasNextPage, sentinelRef, isMobile } =
+  const { items, total, loading, error, onRetry, refreshing, loadingMore, hasNextPage, sentinelRef, isMobile, display } =
     useResponsiveList<CronJobRow>({
       queryKey: queryKeys.cronJob.all,
       fetcher: getCronJobList,
@@ -194,6 +195,7 @@ export default function CronJobPage() {
         onReset={listState.reset}
         hasActiveFilters={listState.filters.status !== undefined}
         summary={<Badge variant="secondary">共 {total} 个任务</Badge>}
+        displayControls={<ListDisplayControls columns={columns} display={display} />}
       />
 
       <ResponsiveDataList
@@ -201,11 +203,14 @@ export default function CronJobPage() {
         items={items}
         total={total}
         loading={loading}
+        error={error}
+        onRetry={onRetry}
         refreshing={refreshing}
         loadingMore={loadingMore}
         hasNextPage={hasNextPage}
         sentinelRef={sentinelRef}
         isMobile={isMobile}
+        display={display}
         rowKey={(row) => row.id}
         emptyText="还没有定时任务"
         page={listState.page}

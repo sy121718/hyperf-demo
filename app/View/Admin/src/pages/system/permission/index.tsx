@@ -6,14 +6,16 @@ import { toast } from "sonner";
 import { Button } from "@rbac/ui/components/ui/button";
 import { Badge } from "@rbac/ui/components/ui/badge";
 import { PageHeader } from "@/components/shared/page-header";
-import { SearchInput } from "@/components/shared/search-input";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { RowActions } from "@/components/shared/row-actions";
 import { TreeTable, type TreeTableColumn } from "@/components/shared/tree-table";
 import { TreeMobileList } from "@/components/shared/tree-mobile-list";
+import { ListToolbar } from "@/components/shared/list-toolbar";
+import { ListDisplayControls } from "@/components/shared/list-display-controls";
 import { PermissionFormDialog } from "@/pages/system/permission/permission-form-dialog";
 import { deletePermission, getPermissionTree } from "@/api/permission";
+import { useListDisplay, visibleListColumns } from "@/lib/use-list-display";
 import { useListState } from "@/lib/list";
 import { queryKeys } from "@/lib/query-keys";
 import { usePermission } from "@/lib/permission";
@@ -34,6 +36,7 @@ function countNodes(nodes: PermissionTreeNode[]): number {
 export default function PermissionPage() {
   const queryClient = useQueryClient();
   const listState = useListState();
+  const display = useListDisplay();
   const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | undefined>(undefined);
@@ -150,44 +153,58 @@ export default function PermissionPage() {
     },
   ];
 
+  // 字段隐藏只影响桌面呈现；手机卡片仍用下方固定的字段集合。
+  const visibleColumns = visibleListColumns(columns, display.hiddenColumns);
+  const cardTitleColumn = visibleColumns[0];
+  const cardActionColumn = visibleColumns.find((column) => column.key === "actions");
+  const cardBadgeColumn = visibleColumns.find((column) => column.key === "status");
+  const cardFieldColumns = visibleColumns.filter(
+    (column) =>
+      column !== cardTitleColumn && column !== cardActionColumn && column !== cardBadgeColumn,
+  );
+
+  const createButton = canCreate ? (
+    <Button
+      onClick={() => {
+        setEditingId(undefined);
+        setFormOpen(true);
+      }}
+    >
+      <Plus />
+      新增权限
+    </Button>
+  ) : null;
+
+  const expandButton = (
+    <Button
+      variant="outline"
+      onClick={() => setExpandedIds(allExpanded ? new Set() : new Set(allParentIds))}
+    >
+      {allExpanded ? <ChevronsDownUp /> : <ChevronsUpDown />}
+      {allExpanded ? "全部收起" : "全部展开"}
+    </Button>
+  );
+
   return (
     <div className="space-y-4">
       <PageHeader
         title="权限字典"
         description="权限码把接口路径与业务动作绑定，是菜单与角色权限的最终来源。"
-        actions={
-          canCreate ? (
-            <Button
-              onClick={() => {
-                setEditingId(undefined);
-                setFormOpen(true);
-              }}
-            >
-              <Plus />
-              新增权限
-            </Button>
-          ) : null
-        }
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <SearchInput
-          value={listState.search}
-          onChange={listState.setSearch}
-          placeholder="搜索权限码 / 名称 / 接口路径"
-        />
-        <Button variant="outline" onClick={listState.reset}>
-          重置
-        </Button>
-        <Button
-          variant="outline"
-          onClick={() => setExpandedIds(allExpanded ? new Set() : new Set(allParentIds))}
-        >
-          {allExpanded ? <ChevronsDownUp /> : <ChevronsUpDown />}
-          {allExpanded ? "全部收起" : "全部展开"}
-        </Button>
-        <Badge variant="secondary">共 {data ? countNodes(data) : 0} 个权限点</Badge>
-      </div>
+      <ListToolbar
+        search={listState.search}
+        onSearchChange={listState.setSearch}
+        searchPlaceholder="搜索权限码 / 名称 / 接口路径"
+        createButton={createButton}
+        onReset={listState.reset}
+        summary={<Badge variant="secondary">共 {data ? countNodes(data) : 0} 个权限点</Badge>}
+        displayControls={
+          <ListDisplayControls columns={columns} display={display}>
+            {expandButton}
+          </ListDisplayControls>
+        }
+      />
 
       {isMobile ? (
         <TreeMobileList
@@ -205,15 +222,32 @@ export default function PermissionPage() {
           onToggle={toggle}
           loading={isLoading}
         />
-      ) : (
+      ) : display.view === "table" ? (
         <TreeTable
-          columns={columns}
+          columns={visibleColumns}
           roots={data ?? []}
           rowKey={(row) => row.id}
           childrenOf={(row) => row.children}
           expandedIds={expandedIds}
           onToggle={toggle}
           loading={isLoading}
+          density={display.density}
+        />
+      ) : (
+        <TreeMobileList<PermissionTreeNode>
+          roots={data ?? []}
+          title={(row) => (cardTitleColumn ? cardTitleColumn.cell(row) : row.perm_name)}
+          badge={cardBadgeColumn ? (row) => cardBadgeColumn.cell(row) : undefined}
+          fields={cardFieldColumns.map((column) => ({
+            label: typeof column.header === "string" ? column.header : column.key,
+            render: (row) => column.cell(row),
+          }))}
+          actions={cardActionColumn?.cell}
+          expandedIds={expandedIds}
+          onToggle={toggle}
+          loading={isLoading}
+          layout="grid"
+          density={display.density}
         />
       )}
 

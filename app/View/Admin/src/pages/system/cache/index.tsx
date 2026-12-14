@@ -109,22 +109,22 @@ export default function CachePage() {
           <div className="flex items-center gap-2">
             <ConfirmDialog
               title="清除选中缓存"
-              description={
-                selected.length === 0
-                  ? "未选择模块时将清除全部缓存。"
-                  : `将清除 ${selected.length} 个模块的缓存。`
-              }
+              description={`将清除 ${selected.length} 个模块的缓存。`}
               destructive
               confirmText="清除"
-              onConfirm={() =>
-                clearMutation
-                  .mutateAsync(selected.length === 0 ? undefined : selected)
-                  .then(() => setSelected([]))
-              }
+              onConfirm={() => {
+                // 空选择不调用接口，避免后端将其解释为清除全部。
+                if (selected.length === 0) {
+                  return;
+                }
+                return clearMutation.mutateAsync(selected).then(() => setSelected([]));
+              }}
               trigger={
                 <Button
                   variant="outline"
-                  disabled={!canClear || !isSuperAdmin || clearMutation.isPending}
+                  disabled={
+                    selected.length === 0 || !canClear || !isSuperAdmin || clearMutation.isPending
+                  }
                 >
                   清除选中
                 </Button>
@@ -133,7 +133,7 @@ export default function CachePage() {
             {selected.length > 0 ? (
               <Badge variant="secondary">已选 {selected.length} 项</Badge>
             ) : (
-              <span className="text-sm text-muted-foreground">未选择表示全部</span>
+              <span className="text-sm text-muted-foreground">请选择要清除的模块</span>
             )}
           </div>
         </CardContent>

@@ -13,6 +13,8 @@ import { ListScopeTabs, type ListScope } from "@/components/shared/list-scope-ta
 import type { DataTableColumn } from "@/components/shared/data-table";
 import { ResponsiveDataList } from "@/components/shared/responsive-data-list";
 import { ListToolbar } from "@/components/shared/list-toolbar";
+import { ListDisplayControls } from "@/components/shared/list-display-controls";
+import ForbiddenPage from "@/pages/forbidden";
 import { getOperationLogs } from "@/api/log";
 import { formatDateTime, formatDuration } from "@/lib/format";
 import { useListState } from "@/lib/list";
@@ -45,7 +47,7 @@ export default function OperationLogPage() {
   const effectiveScope: ListScope = canViewAll ? scope : "mine";
 
   // scope 决定调哪个接口，拼进 key 才能分出「全部/我的」两份缓存
-  const { items, total, loading, refreshing, loadingMore, hasNextPage, sentinelRef, isMobile } =
+  const { items, total, loading, error, onRetry, refreshing, loadingMore, hasNextPage, sentinelRef, isMobile, display } =
     useResponsiveList<OperationLogRow>({
       queryKey: [...queryKeys.log.all, "operation", effectiveScope],
       fetcher: (params) => getOperationLogs(effectiveScope, params),
@@ -126,6 +128,11 @@ export default function OperationLogPage() {
     </Select>
   );
 
+  // 禁用查询表示没有列表权限，不能当成接口成功但没有数据。
+  if (!canViewAll && !canViewMine) {
+    return <ForbiddenPage />;
+  }
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -141,6 +148,7 @@ export default function OperationLogPage() {
         onReset={listState.reset}
         hasActiveFilters={listState.filters.result !== undefined}
         summary={<Badge variant="secondary">共 {total} 条</Badge>}
+        displayControls={<ListDisplayControls columns={columns} display={display} />}
         leading={
           <ListScopeTabs
             scope={scope}
@@ -159,11 +167,14 @@ export default function OperationLogPage() {
         items={items}
         total={total}
         loading={loading}
+        error={error}
+        onRetry={onRetry}
         refreshing={refreshing}
         loadingMore={loadingMore}
         hasNextPage={hasNextPage}
         sentinelRef={sentinelRef}
         isMobile={isMobile}
+        display={display}
         rowKey={(row) => row.id}
         emptyText="暂无操作日志"
         page={listState.page}

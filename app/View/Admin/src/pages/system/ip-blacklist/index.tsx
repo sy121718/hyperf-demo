@@ -18,6 +18,7 @@ import { RowActions } from "@/components/shared/row-actions";
 import type { DataTableColumn } from "@/components/shared/data-table";
 import { ResponsiveDataList } from "@/components/shared/responsive-data-list";
 import { ListToolbar } from "@/components/shared/list-toolbar";
+import { ListDisplayControls } from "@/components/shared/list-display-controls";
 import { BanDialog } from "@/pages/system/ip-blacklist/ban-dialog";
 import { getIpBlacklist, unbanIp } from "@/api/ip-blacklist";
 import { formatDateTime } from "@/lib/format";
@@ -41,7 +42,7 @@ export default function IpBlacklistPage() {
   const canBan = usePermission("ip-blacklist:ban");
   const canUnban = usePermission("ip-blacklist:unban");
 
-  const { items, total, loading, refreshing, loadingMore, hasNextPage, sentinelRef, isMobile } =
+  const { items, total, loading, error, onRetry, refreshing, loadingMore, hasNextPage, sentinelRef, isMobile, display } =
     useResponsiveList<IpBlacklistRow>({
       queryKey: queryKeys.ipBlacklist.all,
       fetcher: getIpBlacklist,
@@ -172,6 +173,7 @@ export default function IpBlacklistPage() {
         onReset={listState.reset}
         hasActiveFilters={listState.filters.status !== undefined}
         summary={<Badge variant="secondary">共 {total} 条</Badge>}
+        displayControls={<ListDisplayControls columns={columns} display={display} />}
       />
 
       <ResponsiveDataList
@@ -179,11 +181,14 @@ export default function IpBlacklistPage() {
         items={items}
         total={total}
         loading={loading}
+        error={error}
+        onRetry={onRetry}
         refreshing={refreshing}
         loadingMore={loadingMore}
         hasNextPage={hasNextPage}
         sentinelRef={sentinelRef}
         isMobile={isMobile}
+        display={display}
         rowKey={(row) => row.id}
         emptyText="暂无拉黑记录"
         page={listState.page}

@@ -33,7 +33,7 @@ export interface UseListStateResult extends ListState {
 
 export function useListState(initialFilters: ListQuery = {}): UseListStateResult {
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(DEFAULT_PAGE_SIZE);
+  const [limit, setLimitValue] = useState(DEFAULT_PAGE_SIZE);
   const [search, setSearchValue] = useState("");
   const [filters, setFilters] = useState<ListQuery>(initialFilters);
 
@@ -46,6 +46,12 @@ export function useListState(initialFilters: ListQuery = {}): UseListStateResult
     }),
     [page, limit, search, filters],
   );
+
+  const setLimit = useCallback((value: number) => {
+    // 每页条数变化后回到首页，避免原页码超出新的分页范围。
+    setLimitValue(value);
+    setPage(1);
+  }, []);
 
   const setSearch = useCallback((value: string) => {
     setSearchValue(value);

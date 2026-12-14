@@ -18,6 +18,7 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { RowActions } from "@/components/shared/row-actions";
 import type { DataTableColumn } from "@/components/shared/data-table";
 import { ListToolbar } from "@/components/shared/list-toolbar";
+import { ListDisplayControls } from "@/components/shared/list-display-controls";
 import { RoleFormDialog } from "@/pages/system/role/role-form-dialog";
 import { deleteRole, getRoleList } from "@/api/role";
 import { getPermissionOptions } from "@/api/permission";
@@ -39,7 +40,7 @@ export default function RolePage() {
   const canUpdate = usePermission("role:update");
   const canDelete = usePermission("role:delete");
 
-  const { items, total, loading, refreshing, loadingMore, hasNextPage, sentinelRef, isMobile } =
+  const { items, total, loading, error, onRetry, refreshing, loadingMore, hasNextPage, sentinelRef, isMobile, display } =
     useResponsiveList<RoleRow>({
       queryKey: queryKeys.role.all,
       fetcher: getRoleList,
@@ -173,6 +174,7 @@ export default function RolePage() {
         onReset={listState.reset}
         hasActiveFilters={listState.filters.status !== undefined}
         summary={<Badge variant="secondary">共 {total} 个角色</Badge>}
+        displayControls={<ListDisplayControls columns={columns} display={display} />}
       />
 
       <ResponsiveDataList
@@ -180,11 +182,14 @@ export default function RolePage() {
         items={items}
         total={total}
         loading={loading}
+        error={error}
+        onRetry={onRetry}
         refreshing={refreshing}
         loadingMore={loadingMore}
         hasNextPage={hasNextPage}
         sentinelRef={sentinelRef}
         isMobile={isMobile}
+        display={display}
         rowKey={(row) => row.id}
         emptyText="还没有角色，点上方新增"
         page={listState.page}

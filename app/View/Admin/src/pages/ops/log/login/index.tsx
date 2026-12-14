@@ -14,6 +14,8 @@ import { ListScopeTabs, type ListScope } from "@/components/shared/list-scope-ta
 import type { DataTableColumn } from "@/components/shared/data-table";
 import { ResponsiveDataList } from "@/components/shared/responsive-data-list";
 import { ListToolbar } from "@/components/shared/list-toolbar";
+import { ListDisplayControls } from "@/components/shared/list-display-controls";
+import ForbiddenPage from "@/pages/forbidden";
 import { getLoginLogs } from "@/api/log";
 import { formatDateTime } from "@/lib/format";
 import { useListState } from "@/lib/list";
@@ -37,7 +39,7 @@ export default function LoginLogPage() {
   const effectiveScope: ListScope = canViewAll ? scope : "mine";
 
   // scope 决定调哪个接口，拼进 key 才能分出「全部/我的」两份缓存
-  const { items, total, loading, refreshing, loadingMore, hasNextPage, sentinelRef, isMobile } =
+  const { items, total, loading, error, onRetry, refreshing, loadingMore, hasNextPage, sentinelRef, isMobile, display } =
     useResponsiveList<LoginLogRow>({
       queryKey: [...queryKeys.log.all, "login", effectiveScope],
       fetcher: (params) => getLoginLogs(effectiveScope, params),
@@ -104,6 +106,11 @@ export default function LoginLogPage() {
     </Select>
   );
 
+  // 禁用查询表示没有列表权限，不能当成接口成功但没有数据。
+  if (!canViewAll && !canViewMine) {
+    return <ForbiddenPage />;
+  }
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -119,6 +126,7 @@ export default function LoginLogPage() {
         onReset={listState.reset}
         hasActiveFilters={listState.filters.status !== undefined}
         summary={<Badge variant="secondary">共 {total} 条</Badge>}
+        displayControls={<ListDisplayControls columns={columns} display={display} />}
         leading={
           <ListScopeTabs
             scope={scope}
@@ -137,11 +145,14 @@ export default function LoginLogPage() {
         items={items}
         total={total}
         loading={loading}
+        error={error}
+        onRetry={onRetry}
         refreshing={refreshing}
         loadingMore={loadingMore}
         hasNextPage={hasNextPage}
         sentinelRef={sentinelRef}
         isMobile={isMobile}
+        display={display}
         rowKey={(row) => row.id}
         emptyText="暂无登录日志"
         page={listState.page}
