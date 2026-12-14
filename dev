@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+
+# 优先使用终端选定的 PHP，也兼容只装在 vfox 缓存里、没有激活的 PHP 8.5。
+if ! command -v php >/dev/null; then
+    for php_bin in "${VFOX_HOME:-$HOME/.vfox}"/cache/php/v-8.5.*/php-8.5.*/bin/php; do
+        if [[ -x "$php_bin" ]]; then
+            export PATH="${php_bin%/*}:$PATH"
+            break
+        fi
+    done
+fi
+
+for tool in php air pnpm setsid; do
+    if ! command -v "$tool" >/dev/null; then
+        printf '缺少 %s，请安装或加入 PATH 后重试。\n' "$tool" >&2
+        exit 1
+    fi
+done
+
+pids=()
+cleanup() {
+    # 停止整个前端进程组，避免只退出 pnpm 而留下 Vite；Air 负责关闭 Hyperf。
+    for pid in "${pids[@]}"; do
+        kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
+    done
+    for pid in "${pids[@]}"; do
+        wait "$pid" 2>/dev/null || true
+    done
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+setsid air -c .air.toml &
+pids+=("$!")
+setsid pnpm --dir app/View -r --parallel run dev --strictPort &
+pids+=("$!")
+
+# 任何一边退出就停止另一边，避免留下只启动了一半的开发环境。
+wait -n "${pids[@]}"

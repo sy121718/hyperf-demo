@@ -1,0 +1,17 @@
+root = "."
+tmp_dir = "runtime/air"
+
+[build]
+# PHP 不需要编译；Vite 自己监听前端源码。
+cmd = "true"
+entrypoint = ["php", "bin/hyperf.php", "start"]
+include_dir = ["app", "bin", "config"]
+include_ext = ["php"]
+exclude_dir = ["app/View", "vendor", "runtime", "public"]
+exclude_unchanged = true
+delay = 300
+send_interrupt = true
+kill_delay = 2000
+
+[misc]
+clean_on_exit = false
