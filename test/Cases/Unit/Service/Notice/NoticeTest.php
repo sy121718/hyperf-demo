@@ -18,12 +18,15 @@ use App\Model\Notify\NoticeModel;
 use App\Model\Notify\NoticeReadModel;
 use App\Model\Notify\NoticeTargetModel;
 use App\Service\Notice\BatchPushToUsers;
+use App\Service\Notice\GetUserNotices;
 use App\Service\Notice\GetUnreadCount;
 use App\Service\Notice\MarkRead;
 use App\Service\Notice\SetTargets;
 use App\Service\Notice\Update;
 use App\Service\Notice\Withdraw;
+use Hyperf\Collection\Collection;
 use Hyperf\Context\Context;
+use Hyperf\Contract\LengthAwarePaginatorInterface;
 use Mockery;
 use PHPUnit\Framework\TestCase;
 
@@ -199,6 +202,67 @@ class NoticeTest extends TestCase
         $request = NoticeRequest::fromArray(['notice_id' => 1, 'user_id' => 999]);
 
         $this->assertTrue($action->handle($request));
+    }
+
+    // ==================== GetUserNotices ====================
+
+    /**
+     * 已读记录按登录用户标注到列表：已读 is_read=1，未读 is_read=0.
+     */
+    public function testGetUserNoticesMarksReadStatus(): void
+    {
+        $items = [(object) ['id' => 1], (object) ['id' => 2]];
+
+        $paginator = Mockery::mock(LengthAwarePaginatorInterface::class);
+        $paginator->shouldReceive('getCollection')->once()
+            ->andReturn(new Collection($items));
+
+        $noticeModel = Mockery::mock(NoticeModel::class);
+        $noticeModel->shouldReceive('published')->once()->andReturnSelf();
+        $noticeModel->shouldReceive('when')->once()->andReturnSelf();
+        $noticeModel->shouldReceive('orderBy')->twice()->andReturnSelf();
+        // 默认分页参数：每页 10 条、第 1 页
+        $noticeModel->shouldReceive('paginate')->once()->with(10, ['*'], 'page', 1)
+            ->andReturn($paginator);
+
+        $readModel = Mockery::mock(NoticeReadModel::class);
+        $readModel->shouldReceive('where')->once()->with('user_id', 1)->andReturnSelf();
+        $readModel->shouldReceive('pluck')->once()->with('notice_id')
+            ->andReturn(new Collection([2]));
+
+        // userId 由 Action 内部从登录态取，测试通过协程上下文提供
+        Context::set('auth_user', ['id' => 1, 'username' => 'tester', 'is_admin' => 0]);
+
+        $action = new GetUserNotices($noticeModel, $readModel);
+        $result = $action->handle(NoticeRequest::fromArray([]));
+
+        $this->assertSame($paginator, $result);
+        $this->assertSame(0, $items[0]->is_read); // id=1 未读
+        $this->assertSame(1, $items[1]->is_read); // id=2 已读
+    }
+
+    /**
+     * 登录态缺失（id<=0）时降级返回原始分页：不查已读记录、不标注 is_read.
+     */
+    public function testGetUserNoticesZeroUserIdDegrades(): void
+    {
+        $paginator = Mockery::mock(LengthAwarePaginatorInterface::class);
+
+        $noticeModel = Mockery::mock(NoticeModel::class);
+        $noticeModel->shouldReceive('published')->once()->andReturnSelf();
+        $noticeModel->shouldReceive('when')->once()->andReturnSelf();
+        $noticeModel->shouldReceive('orderBy')->twice()->andReturnSelf();
+        $noticeModel->shouldReceive('paginate')->once()->andReturn($paginator);
+
+        // 不设任何期望：降级分支若误查已读记录或取集合，Mockery 会直接报错
+        $readModel = Mockery::mock(NoticeReadModel::class);
+
+        Context::set('auth_user', ['id' => 0, 'username' => 'tester', 'is_admin' => 0]);
+
+        $action = new GetUserNotices($noticeModel, $readModel);
+        $result = $action->handle(NoticeRequest::fromArray([]));
+
+        $this->assertSame($paginator, $result);
     }
 
     // ==================== GetUnreadCount ====================
