@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { X } from "lucide-react";
 
@@ -19,6 +19,23 @@ export function PageTabs() {
   const navigate = useNavigate();
   const tabs = usePageTabsStore((state) => state.tabs);
   const closeTab = usePageTabsStore((state) => state.closeTab);
+  const activeTabRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    // 只调整标签栏自身的横向滚动，不让 scrollIntoView 带动页面跳动。
+    const tab = activeTabRef.current;
+    const container = tab?.parentElement;
+    if (!tab || !container) {
+      return;
+    }
+    const tabRect = tab.getBoundingClientRect();
+    const containerRect = container.getBoundingClientRect();
+    if (tabRect.left < containerRect.left) {
+      container.scrollLeft += tabRect.left - containerRect.left;
+    } else if (tabRect.right > containerRect.right) {
+      container.scrollLeft += tabRect.right - containerRect.right;
+    }
+  }, [location.pathname, tabs]);
 
   const handleClose = useCallback(
     (event: React.MouseEvent, path: string) => {
@@ -44,6 +61,7 @@ export function PageTabs() {
         return (
           <div
             key={tab.path}
+            ref={active ? activeTabRef : undefined}
             className={cn(
               "group flex h-8 shrink-0 items-center gap-1 rounded-t-md border border-b-0 px-2.5 text-sm transition-colors",
               active
@@ -51,7 +69,12 @@ export function PageTabs() {
                 : "border-transparent text-muted-foreground hover:bg-background/60",
             )}
           >
-            <Link to={tab.path} className="max-w-40 truncate">
+            <Link
+              to={tab.path}
+              title={tab.title}
+              aria-current={active ? "page" : undefined}
+              className="max-w-40 truncate rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+            >
               {tab.title}
             </Link>
             {tab.closable ? (
@@ -60,7 +83,7 @@ export function PageTabs() {
                 aria-label={`关闭 ${tab.title}`}
                 onClick={(event) => handleClose(event, tab.path)}
                 className={cn(
-                  "rounded p-0.5 transition-colors hover:bg-muted-foreground/20",
+                  "rounded p-0.5 transition-colors hover:bg-muted-foreground/20 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring",
                   active ? "opacity-60" : "opacity-0 group-hover:opacity-60",
                 )}
               >

@@ -45,19 +45,35 @@ export function ConfirmDialog({
   onOpenChange,
 }: ConfirmDialogProps) {
   const [pending, setPending] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    // 请求期间不关闭弹窗，避免操作仍在执行时失去反馈。
+    if (pending) {
+      return;
+    }
+    setInternalOpen(nextOpen);
+    onOpenChange?.(nextOpen);
+  };
 
   const handleConfirm = async () => {
+    if (pending) {
+      return;
+    }
     setPending(true);
     try {
       await onConfirm();
+      setInternalOpen(false);
       onOpenChange?.(false);
+    } catch {
+      // 请求层负责错误提示；失败时保留弹窗，允许用户重试或取消。
     } finally {
       setPending(false);
     }
   };
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog open={open ?? internalOpen} onOpenChange={handleOpenChange}>
       {trigger ? <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger> : null}
       <AlertDialogContent>
         <AlertDialogHeader>

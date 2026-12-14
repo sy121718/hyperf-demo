@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   Activity,
@@ -19,7 +19,7 @@ import { MENU_TYPE, type MenuNode } from "@/types/menu";
  * 一级图标栏 + 二级面板。
  *
  * 交互约定：
- * - 点一级项展开对应二级面板，再点同一个则收起；
+ * - 鼠标悬停一级分组立即展开；点击也可展开或收起；
  * - 点二级链接后除非已固定，否则面板自动收起；
  * - 图钉可固定面板，固定后切换页面不收起；
  * - 自动选中只在首次进入（含深链接刷新）时发生一次，
@@ -67,11 +67,17 @@ export function isLeafGroup(node: MenuNode): boolean {
 
 export function SidebarNav({ menus }: SidebarNavProps) {
   const location = useLocation();
+  const panelId = useId();
 
   const groups = useMemo(() => menus.filter((node) => node.is_hidden !== 1), [menus]);
 
   const [activeId, setActiveId] = useState<number | null>(null);
   const [pinned, setPinned] = useState(false);
+  const openedByHover = useRef(false);
+  const hoverCloseTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(hoverCloseTimer.current), []);
+
   /** 首次自动选中只做一次，之后的路径变化不再干预面板开合 */
   const autoSelected = useRef(false);
 
@@ -98,7 +104,7 @@ export function SidebarNav({ menus }: SidebarNavProps) {
     }
   }, [groups, location.pathname]);
 
-  /** 点在面板外时收起，固定状态除外 */
+  /** 点在面板外或按 Esc 时收起，固定状态除外。 */
   useEffect(() => {
     if (pinned || activeId === null) {
       return;
@@ -112,13 +118,44 @@ export function SidebarNav({ menus }: SidebarNavProps) {
       setActiveId(null);
     };
 
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (document.getElementById(panelId)?.contains(document.activeElement)) {
+        document.querySelector<HTMLButtonElement>(`[aria-controls="${panelId}"]`)?.focus();
+      }
+      setActiveId(null);
+    };
+
     document.addEventListener("mousedown", handlePointerDown);
-    return () => document.removeEventListener("mousedown", handlePointerDown);
-  }, [pinned, activeId]);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [pinned, activeId, panelId]);
 
   const activeGroup = groups.find((group) => group.id === activeId) ?? null;
 
+  const handleGroupHover = (id: number) => {
+    if (pinned || activeId === id) return;
+    openedByHover.current = true;
+    setActiveId(id);
+  };
+
+  const cancelHoverClose = () => window.clearTimeout(hoverCloseTimer.current);
+
+  const scheduleHoverClose = () => {
+    if (pinned || !openedByHover.current || document.getElementById(panelId)?.contains(document.activeElement)) return;
+    // 留出跨过浮层与图标栏之间间隙的时间；移入任一区域即取消收起。
+    hoverCloseTimer.current = window.setTimeout(() => setActiveId(null), 180);
+  };
+
   const handleGroupClick = (id: number) => {
+    cancelHoverClose();
+    // 鼠标先触发悬停再触发点击，第一次点击应保留面板而不是关掉它。
+    const wasHoverOpen = openedByHover.current && activeId === id;
+    openedByHover.current = false;
+    if (wasHoverOpen) return;
     if (activeId === id) {
       // 已展开：固定时只取消固定，未固定则收起
       if (pinned) {
@@ -131,27 +168,21 @@ export function SidebarNav({ menus }: SidebarNavProps) {
     setActiveId(id);
   };
 
-  /**
-   * 点二级链接后收起面板（固定时保留）.
-   *
-   * 稍作延迟再收：点击瞬间面板就开始收缩、主内容区同时变宽，
-   * 两件事叠在一起会让人觉得「页面在抖」。等路由切换先落地，
-   * 再收起侧栏，视觉上就是两次独立的、各自平滑的变化。
-   *
-   * 用 setTimeout 而不是 requestAnimationFrame：rAF 的时机受渲染帧影响，
-   * 在路由切换引起的大量更新之间不一定能排到，实测偶尔不生效。
-   */
+  // 临时面板不占正文宽度，导航时可以立即关闭，不需要等布局变化。
   const closeIfNotPinned = () => {
-    if (pinned) {
-      return;
-    }
-    window.setTimeout(() => setActiveId(null), 180);
+    if (!pinned) setActiveId(null);
   };
 
-  // shrink-0 不能省：父级是 flex 行、主内容用 flex-1，
-  // 不写的话侧栏会被压到图标栏的宽度，二级面板展开后只有 1px 可见
   return (
-    <div className="hidden h-svh shrink-0 md:flex" data-sidebar-root>
+    <div
+      className="relative hidden h-svh shrink-0 md:flex"
+      data-sidebar-root
+      onPointerEnter={cancelHoverClose}
+      onFocusCapture={cancelHoverClose}
+      onPointerLeave={(event) => {
+        if (event.pointerType === "mouse") scheduleHoverClose();
+      }}
+    >
       <nav className="flex w-[76px] shrink-0 flex-col items-center gap-1 border-r border-sidebar-border bg-sidebar py-3">
         <div className="mb-3 flex size-10 items-center justify-center rounded-xl bg-primary text-sm font-semibold tracking-tight text-primary-foreground shadow-sm">
           RB
@@ -228,6 +259,11 @@ export function SidebarNav({ menus }: SidebarNavProps) {
               key={group.id}
               type="button"
               title={groupLabel(group)}
+              aria-expanded={selected}
+              aria-controls={selected ? panelId : undefined}
+              onPointerEnter={(event) => {
+                if (event.pointerType === "mouse") handleGroupHover(group.id);
+              }}
               onClick={() => handleGroupClick(group.id)}
               className={itemClass}
             >
@@ -237,68 +273,61 @@ export function SidebarNav({ menus }: SidebarNavProps) {
         })}
       </nav>
 
-      {/*
-        二级面板收起时宽度归零、展开时恢复，用 grid-template-columns 过渡。
-        不走 {activeGroup ? <aside/> : null}：那样面板瞬间从 DOM 消失，
-        主内容区同时变宽，一进一出叠成一次布局跳动。
-
-        列宽用内联 style 而不是 Tailwind 的 grid-cols-[14rem]：
-        后者在 Tailwind 4 下生成的是固定值类名，两条类名同时存在时
-        后定义的 0 会胜出，面板永远展不开。
-      */}
-      <div
-        className="shrink-0 overflow-hidden"
-        style={{ width: activeGroup ? "14rem" : "0rem" }}
-        aria-hidden={activeGroup === null}
-      >
-      <aside
-        className={cn(
-          "flex w-56 min-w-0 flex-col overflow-hidden border-r bg-sidebar",
-          activeGroup ? "border-sidebar-border" : "pointer-events-none border-transparent",
-        )}
-      >
-        <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-4">
-          <span className="truncate text-sm font-semibold tracking-tight">
-            {activeGroup ? groupLabel(activeGroup) : ""}
-          </span>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            title={pinned ? "取消固定" : "固定展开"}
-            className={cn(pinned && "text-primary")}
-            onClick={() => setPinned((prev) => !prev)}
-            tabIndex={activeGroup ? 0 : -1}
-          >
-            {pinned ? <Pin /> : <PinOff />}
-          </Button>
-        </div>
-
-        <div className="flex-1 overflow-y-auto px-2 py-3">
-          {activeGroup?.type === MENU_TYPE.MENU && activeGroup.path ? (
-            <NavLink
-              to={activeGroup.path}
-              onClick={closeIfNotPinned}
-              className={({ isActive }) =>
-                cn(
-                  "mb-1 block truncate rounded-md px-2.5 py-2 text-sm transition-colors",
-                  isActive
-                    ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                    : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60",
-                )
-              }
+      {activeGroup ? (
+        <aside
+          id={panelId}
+          aria-label={groupLabel(activeGroup)}
+          className={cn(
+            "flex w-56 shrink-0 flex-col overflow-hidden border-sidebar-border",
+            pinned
+              ? "h-full border-r bg-sidebar"
+              : "absolute top-3 left-full z-30 ml-2 max-h-[calc(100%-1.5rem)] rounded-xl border bg-popover shadow-lg motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-left-2 motion-safe:duration-150",
+          )}
+        >
+          <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-4">
+            <span className="truncate text-sm font-semibold tracking-tight">{groupLabel(activeGroup)}</span>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={pinned ? "取消固定" : "固定展开"}
+              title={pinned ? "取消固定" : "固定展开"}
+              className={cn(pinned && "text-primary")}
+              onClick={() => {
+                cancelHoverClose();
+                openedByHover.current = false;
+                setPinned((prev) => !prev);
+              }}
             >
-              {groupLabel(activeGroup)}
-            </NavLink>
-          ) : null}
+              {pinned ? <Pin /> : <PinOff />}
+            </Button>
+          </div>
 
-          <SubMenu nodes={activeGroup?.children ?? []} onNavigate={closeIfNotPinned} />
-        </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-2 py-3">
+            {activeGroup.type === MENU_TYPE.MENU && activeGroup.path ? (
+              <NavLink
+                to={activeGroup.path}
+                onClick={closeIfNotPinned}
+                className={({ isActive }) =>
+                  cn(
+                    "mb-1 block truncate rounded-md px-2.5 py-2 text-sm transition-colors",
+                    isActive
+                      ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                      : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60",
+                  )
+                }
+              >
+                {groupLabel(activeGroup)}
+              </NavLink>
+            ) : null}
 
-        <div className="shrink-0 border-t border-sidebar-border px-4 py-3 text-[11px] text-muted-foreground">
-          {pinned ? "面板已固定" : "点击空白处收起"}
-        </div>
-      </aside>
-      </div>
+            <SubMenu nodes={activeGroup.children ?? []} onNavigate={closeIfNotPinned} />
+          </div>
+
+          <div className="shrink-0 border-t border-sidebar-border px-4 py-3 text-[11px] text-muted-foreground">
+            {pinned ? "面板已固定" : "点击空白处收起"}
+          </div>
+        </aside>
+      ) : null}
     </div>
   );
 }
