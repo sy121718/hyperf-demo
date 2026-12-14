@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace App\Service\Role;
 
 use App\Common\CacheKeys;
+use App\Dto\Role\RoleRequest;
 use App\Model\Rbac\SysMenuModel;
 use App\Model\Rbac\SysRoleModel;
 
@@ -24,8 +25,11 @@ class AssignMenus
     ) {
     }
 
-    public function handle(string $roleCode, array $menuIds): array
+    public function handle(RoleRequest $request): array
     {
+        $roleCode = (string) $request->role_code;
+        $menuIds = $request->menu_ids ?? [];
+
         ! empty($roleCode) || paramError('角色标识不能为空');
 
         $role = $this->roleModel->firstOrNotFound(['role_code' => $roleCode], '角色');

@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Service\Admin\Manage;
 
+use App\Dto\Admin\AdminRequest;
 use App\Model\Admin\SysAdminModel;
 use App\Model\Admin\SysAdminSessionsModel;
 
@@ -23,8 +24,9 @@ class KickUser
     ) {
     }
 
-    public function handle(int $userId): void
+    public function handle(AdminRequest $request): void
     {
+        $userId = (int) $request->id;
         $admin = $this->adminModel->findOrNotFound($userId, '用户');
 
         $this->sessionsModel

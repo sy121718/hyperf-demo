@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Service\Ops\Session;
 
+use App\Dto\Session\SessionRequest;
 use App\Model\Admin\SysAdminSessionsModel;
 
 class GetInfo
@@ -21,8 +22,9 @@ class GetInfo
     ) {
     }
 
-    public function handle(int $id): array
+    public function handle(SessionRequest $request): array
     {
+        $id = (int) $request->id;
         $session = $this->sessionModel->findOrNotFound($id, '会话', ['admin:id,username,name']);
 
         return $session->toArray();

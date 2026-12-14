@@ -39,4 +39,12 @@ class SessionResponse extends BaseResponse
             'isp', 'user_agent', 'login_time', 'last_active_time', 'expires_time', 'status',
         ];
     }
+
+    /**
+     * 操作计数回执：{ count }.
+     */
+    public static function count(int $count): array
+    {
+        return ['count' => $count];
+    }
 }

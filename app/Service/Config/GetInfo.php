@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Service\Config;
 
+use App\Dto\Config\ConfigRequest;
 use App\Model\System\SysConfigModel;
 
 class GetInfo
@@ -21,8 +22,9 @@ class GetInfo
     ) {
     }
 
-    public function handle(int $id): array
+    public function handle(ConfigRequest $request): array
     {
+        $id = (int) $request->id;
         $config = $this->configModel->findOrNotFound($id, '配置');
 
         return $config->toArray();

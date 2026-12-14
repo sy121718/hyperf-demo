@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Service\Admin\Manage;
 
+use App\Dto\Admin\AdminRequest;
 use App\Model\Admin\SysAdminModel;
 
 class GetInfo
@@ -21,8 +22,9 @@ class GetInfo
     ) {
     }
 
-    public function handle(int $id): array
+    public function handle(AdminRequest $request): array
     {
+        $id = (int) $request->id;
         $admin = $this->adminModel->findOrNotFound($id, '管理员', ['roles', 'sessions']);
 
         return $admin->toArray();

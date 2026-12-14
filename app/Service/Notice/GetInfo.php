@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Service\Notice;
 
+use App\Dto\Notice\NoticeRequest;
 use App\Model\Notify\NoticeModel;
 
 /**
@@ -24,8 +25,9 @@ class GetInfo
     ) {
     }
 
-    public function handle(int $id): array
+    public function handle(NoticeRequest $request): array
     {
+        $id = (int) $request->id;
         $notice = $this->noticeModel->findOrNotFound($id, '通知');
 
         return $notice->toArray();

@@ -40,4 +40,17 @@ class IpBlacklistResponse extends BaseResponse
     {
         return ['id', 'ip_address', 'status'];
     }
+
+    /**
+     * IP 检测回执：{ is_banned, ban_info }.
+     *
+     * ban_info 未命中时为 null（键保留，前端据此区分「未拉黑」与「字段缺失」）。
+     */
+    public static function check(mixed $record): array
+    {
+        return [
+            'is_banned' => $record !== null,
+            'ban_info' => $record !== null ? static::detail($record) : null,
+        ];
+    }
 }

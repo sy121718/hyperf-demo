@@ -100,7 +100,7 @@ class ConfigTest extends TestCase
         $model = Mockery::mock(SysConfigModel::class);
         $model->shouldReceive('findOrNotFound')->with(1, '配置')->andReturn($config);
 
-        $result = (new GetInfo($model))->handle(1);
+        $result = (new GetInfo($model))->handle(ConfigRequest::fromArray(['id' => 1]));
 
         $this->assertSame(1, $result['id']);
     }
@@ -114,7 +114,7 @@ class ConfigTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionCode(404);
 
-        (new GetInfo($model))->handle(999);
+        (new GetInfo($model))->handle(ConfigRequest::fromArray(['id' => 999]));
     }
 
     public function testDeleteSuccess(): void
@@ -129,7 +129,7 @@ class ConfigTest extends TestCase
         $cache = Mockery::mock(CacheInterface::class);
         $cache->shouldReceive('delete')->with('config:test')->once();
 
-        $result = (new Delete($model, $cache))->handle(1);
+        $result = (new Delete($model, $cache))->handle(ConfigRequest::fromArray(['id' => 1]));
 
         $this->assertTrue($result);
     }
@@ -145,7 +145,7 @@ class ConfigTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionCode(404);
 
-        (new Delete($model, $cache))->handle(999);
+        (new Delete($model, $cache))->handle(ConfigRequest::fromArray(['id' => 999]));
     }
 
     public function testGetWithCache(): void

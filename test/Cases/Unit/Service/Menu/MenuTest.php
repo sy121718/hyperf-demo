@@ -218,7 +218,7 @@ class MenuTest extends TestCase
         $model->shouldReceive('whereIn')->with('id', [1])->once()->andReturnSelf();
         $model->shouldReceive('delete')->once()->andReturn(1);
 
-        $this->assertTrue((new Delete($model))->handle(1));
+        $this->assertTrue((new Delete($model))->handle(MenuRequest::fromArray(['id' => 1])));
     }
 
     public function testDeleteIncludesChildren(): void
@@ -246,7 +246,7 @@ class MenuTest extends TestCase
         $model->shouldReceive('whereIn')->with('id', [1, 2, 3])->once()->andReturnSelf();
         $model->shouldReceive('delete')->once()->andReturn(3);
 
-        $this->assertTrue((new Delete($model))->handle(1));
+        $this->assertTrue((new Delete($model))->handle(MenuRequest::fromArray(['id' => 1])));
     }
 
     public function testDeleteZeroId(): void
@@ -258,7 +258,7 @@ class MenuTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionMessage('菜单ID不能为空');
 
-        (new Delete($model))->handle(0);
+        (new Delete($model))->handle(MenuRequest::fromArray(['id' => 0]));
     }
 
     // ==================== GetInfo ====================
@@ -271,7 +271,7 @@ class MenuTest extends TestCase
         $model = Mockery::mock(SysMenuModel::class);
         $model->shouldReceive('findOrNotFound')->with(1, '菜单')->andReturn($menu);
 
-        $this->assertSame('sys:user', (new GetInfo($model))->handle(1)['menu_code']);
+        $this->assertSame('sys:user', (new GetInfo($model))->handle(MenuRequest::fromArray(['id' => 1]))['menu_code']);
     }
 
     // ==================== GetTree ====================

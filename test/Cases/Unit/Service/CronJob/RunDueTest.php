@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace HyperfTest\Cases\Unit\Service\CronJob;
 
+use App\Dto\CronJob\CronJobRequest;
 use App\Model\CronJob\SysCronJobModel;
 use App\Service\CronJob\Run;
 use App\Service\CronJob\RunDue;
@@ -48,7 +49,7 @@ class RunDueTest extends TestCase
         $model->shouldReceive('where')->with('status', 1)->andReturn($builder);
 
         $run = Mockery::mock(Run::class);
-        $run->shouldReceive('handle')->with(1)->once();
+        $run->shouldReceive('handle')->with(Mockery::type(CronJobRequest::class))->once();
 
         $action = new RunDue($model, new Parser(), $run);
 

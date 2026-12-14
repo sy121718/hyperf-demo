@@ -46,4 +46,12 @@ class EmailResponse extends BaseResponse
     {
         return ['id', 'template_code', 'template_name', 'status'];
     }
+
+    /**
+     * 发送回执：{ record_id, recipient_count }.
+     */
+    public static function send(array $result): array
+    {
+        return static::pick($result, ['record_id', 'recipient_count']);
+    }
 }

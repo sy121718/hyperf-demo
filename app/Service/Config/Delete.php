@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace App\Service\Config;
 
 use App\Common\CacheKeys;
+use App\Dto\Config\ConfigRequest;
 use App\Model\System\SysConfigModel;
 use Psr\SimpleCache\CacheInterface;
 
@@ -24,8 +25,9 @@ class Delete
     ) {
     }
 
-    public function handle(int $id): bool
+    public function handle(ConfigRequest $request): bool
     {
+        $id = (int) $request->id;
         $config = $this->configModel->findOrNotFound($id, '配置');
 
         $groupKey = $config->group_key;

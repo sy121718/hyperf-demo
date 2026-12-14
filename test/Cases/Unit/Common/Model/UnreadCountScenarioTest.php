@@ -63,7 +63,7 @@ class UnreadCountScenarioTest extends TestCase
         $expired = $this->createNotice(status: 1, expireTime: date('Y-m-d H:i:s', time() - 3600));
         $this->markRead($expired);
 
-        $count = (new GetUnreadCount(new NoticeModel(), new NoticeReadModel()))->handle($this->userId);
+        $count = (new GetUnreadCount(new NoticeModel(), new NoticeReadModel()))->handle();
 
         $this->assertSame(2, $count, '过期通知的已读记录不应压低未读数');
     }
@@ -78,7 +78,7 @@ class UnreadCountScenarioTest extends TestCase
 
         $this->markRead($a);
 
-        $count = (new GetUnreadCount(new NoticeModel(), new NoticeReadModel()))->handle($this->userId);
+        $count = (new GetUnreadCount(new NoticeModel(), new NoticeReadModel()))->handle();
 
         $this->assertSame(1, $count);
     }

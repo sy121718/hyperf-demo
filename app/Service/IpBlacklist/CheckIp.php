@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace App\Service\IpBlacklist;
 
 use App\Common\CacheKeys;
+use App\Dto\IpBlacklist\IpBlacklistRequest;
 use App\Model\System\IpBlacklistModel;
 use Psr\SimpleCache\CacheInterface;
 
@@ -24,8 +25,9 @@ class CheckIp
     ) {
     }
 
-    public function handle(string $ip): ?array
+    public function handle(IpBlacklistRequest $request): ?array
     {
+        $ip = (string) $request->ip_address;
         $cacheKey = CacheKeys::ipBlacklist($ip);
         $cached = $this->cache->get($cacheKey);
 

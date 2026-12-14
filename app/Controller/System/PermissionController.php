@@ -37,30 +37,28 @@ class PermissionController extends AbstractController
         return $this->success(PermissionResponse::saved($result), '更新成功');
     }
 
-    public function delete(): array
+    public function delete(PermissionRequest $request): array
     {
-        $id = (int) $this->request->route('id', 0);
-        container()->get(PermissionAction\Delete::class)->handle($id);
+        container()->get(PermissionAction\Delete::class)->handle($request);
         return $this->success(null, '删除成功');
     }
 
-    public function info(): array
+    public function info(PermissionRequest $request): array
     {
-        $id = (int) $this->request->route('id', 0);
-        $result = container()->get(PermissionAction\GetInfo::class)->handle($id);
+        $result = container()->get(PermissionAction\GetInfo::class)->handle($request);
         return $this->success(PermissionResponse::detail($result), '获取成功');
     }
 
     public function options(): array
     {
         $result = container()->get(PermissionAction\GetOptions::class)->handle();
-        return $this->success($result, '获取成功');
+        return $this->success(PermissionResponse::options($result), '获取成功');
     }
 
     public function batchDelete(PermissionRequest $request): array
     {
         $result = container()->get(PermissionAction\BatchDelete::class)->handle($request);
-        return $this->success(['deleted' => $result], '批量删除成功');
+        return $this->success(PermissionResponse::batchDeleted($result), '批量删除成功');
     }
 
     public function batchCreate(PermissionRequest $request): array
@@ -71,10 +69,7 @@ class PermissionController extends AbstractController
         );
 
         $result = container()->get(PermissionAction\BatchCreate::class)->handle($items);
-        return $this->success([
-            'created_count' => $result['created_count'],
-            'skipped_codes' => $result['skipped_codes'],
-        ], '批量创建成功');
+        return $this->success(PermissionResponse::batchCreated($result), '批量创建成功');
     }
 
     public function batchUpdate(PermissionRequest $request): array
@@ -85,6 +80,6 @@ class PermissionController extends AbstractController
         );
 
         $result = container()->get(PermissionAction\BatchUpdate::class)->handle($items);
-        return $this->success(['updated_count' => $result['updated_count']], '批量更新成功');
+        return $this->success(PermissionResponse::batchUpdated($result), '批量更新成功');
     }
 }

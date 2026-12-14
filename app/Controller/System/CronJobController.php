@@ -25,10 +25,9 @@ class CronJobController extends AbstractController
         return $this->success(CronJobResponse::page($result), '获取成功');
     }
 
-    public function info(): array
+    public function info(CronJobRequest $request): array
     {
-        $id = (int) $this->request->route('id', 0);
-        $result = container()->get(CronJobAction\GetInfo::class)->handle($id);
+        $result = container()->get(CronJobAction\GetInfo::class)->handle($request);
         return $this->success(CronJobResponse::detail($result), '获取成功');
     }
 
@@ -44,23 +43,21 @@ class CronJobController extends AbstractController
         return $this->success(CronJobResponse::saved($result), '更新成功');
     }
 
-    public function delete(): array
+    public function delete(CronJobRequest $request): array
     {
-        $id = (int) $this->request->route('id', 0);
-        container()->get(CronJobAction\Delete::class)->handle($id);
+        container()->get(CronJobAction\Delete::class)->handle($request);
         return $this->success(null, '删除成功');
     }
 
-    public function run(): array
+    public function run(CronJobRequest $request): array
     {
-        $id = (int) $this->request->route('id', 0);
-        $result = container()->get(CronJobAction\Run::class)->handle($id);
-        return $this->success($result, '执行完成');
+        $result = container()->get(CronJobAction\Run::class)->handle($request);
+        return $this->success(CronJobResponse::run($result), '执行完成');
     }
 
     public function batchUpdate(CronJobRequest $request): array
     {
         $result = container()->get(CronJobAction\BatchUpdate::class)->handle($request);
-        return $this->success(['updated' => $result], '批量更新成功');
+        return $this->success(CronJobResponse::batchUpdated($result), '批量更新成功');
     }
 }

@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Service\Role;
 
+use App\Dto\Role\RoleRequest;
 use App\Model\Rbac\SysRoleModel;
 
 class GetInfo
@@ -21,8 +22,9 @@ class GetInfo
     ) {
     }
 
-    public function handle(int $id): array
+    public function handle(RoleRequest $request): array
     {
+        $id = (int) $request->id;
         $role = $this->roleModel->findOrNotFound($id, '角色');
 
         return $role->toArray();

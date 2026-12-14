@@ -57,7 +57,7 @@ class SessionExtraTest extends TestCase
             ->with(1, '会话', ['admin:id,username,name'])
             ->andReturn($session);
 
-        $result = (new GetInfo($model))->handle(1);
+        $result = (new GetInfo($model))->handle(SessionRequest::fromArray(['id' => 1]));
 
         $this->assertSame(1, $result['id']);
     }
@@ -71,7 +71,7 @@ class SessionExtraTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionCode(404);
 
-        (new GetInfo($model))->handle(999);
+        (new GetInfo($model))->handle(SessionRequest::fromArray(['id' => 999]));
     }
 
     public function testGetInfoZeroId(): void
@@ -83,7 +83,7 @@ class SessionExtraTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionMessage('会话ID不能为空');
 
-        (new GetInfo($model))->handle(0);
+        (new GetInfo($model))->handle(SessionRequest::fromArray(['id' => 0]));
     }
 
     public function testKickoutSuccess(): void
@@ -107,7 +107,7 @@ class SessionExtraTest extends TestCase
         $cache = Mockery::mock(CacheInterface::class);
         $cache->shouldReceive('delete')->once();
 
-        $result = (new Kickout($model, $cache))->handle(1);
+        $result = (new Kickout($model, $cache))->handle(SessionRequest::fromArray(['id' => 1]));
 
         $this->assertTrue($result);
         $this->assertSame(0, $status);
@@ -124,7 +124,7 @@ class SessionExtraTest extends TestCase
 
         $cache = Mockery::mock(CacheInterface::class);
 
-        $result = (new Kickout($model, $cache))->handle(1);
+        $result = (new Kickout($model, $cache))->handle(SessionRequest::fromArray(['id' => 1]));
 
         $this->assertTrue($result);
     }
@@ -140,7 +140,7 @@ class SessionExtraTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionCode(404);
 
-        (new Kickout($model, $cache))->handle(999);
+        (new Kickout($model, $cache))->handle(SessionRequest::fromArray(['id' => 999]));
     }
 
     public function testCleanExpired(): void

@@ -56,7 +56,7 @@ class ConfigRequest extends BaseRequestDto
                 'group_key' => 'nullable|string|max:50',
                 'status' => 'nullable|in:0,1',
             ],
-            'info' => [
+            'info', 'delete' => [
                 'id' => 'required|integer|min:1',
             ],
             default => [],

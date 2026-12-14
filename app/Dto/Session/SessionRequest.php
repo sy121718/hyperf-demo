@@ -41,6 +41,10 @@ class SessionRequest extends BaseRequestDto
                 'ids' => 'required|array|min:1',
                 'ids.*' => 'integer|min:1',
             ],
+            // 详情：主键在路由参数里，由基类 validationData() 并入校验数据
+            'info' => [
+                'id' => 'required|integer|min:1',
+            ],
             default => [],
         };
     }

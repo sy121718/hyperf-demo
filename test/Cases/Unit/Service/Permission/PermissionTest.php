@@ -168,7 +168,7 @@ class PermissionTest extends TestCase
         $model->shouldReceive('where->pluck->toArray')->andReturn([]);
         $model->shouldReceive('whereIn->delete')->andReturn(1);
 
-        $this->assertTrue((new Delete($model))->handle(5));
+        $this->assertTrue((new Delete($model))->handle(PermissionRequest::fromArray(['id' => 5])));
     }
 
     public function testDeletePermissionNotFound(): void
@@ -180,7 +180,7 @@ class PermissionTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionCode(404);
 
-        (new Delete($model))->handle(999);
+        (new Delete($model))->handle(PermissionRequest::fromArray(['id' => 999]));
     }
 
     public function testDeletePermissionZeroId(): void
@@ -192,7 +192,7 @@ class PermissionTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionMessage('权限ID不能为空');
 
-        (new Delete($model))->handle(0);
+        (new Delete($model))->handle(PermissionRequest::fromArray(['id' => 0]));
     }
 
     // ==================== GetInfo ====================
@@ -205,7 +205,7 @@ class PermissionTest extends TestCase
         $model = Mockery::mock(SysPermissionDictModel::class);
         $model->shouldReceive('findOrNotFound')->with(1, '权限')->andReturn($perm);
 
-        $result = (new GetInfo($model))->handle(1);
+        $result = (new GetInfo($model))->handle(PermissionRequest::fromArray(['id' => 1]));
 
         $this->assertSame(1, $result['id']);
     }
@@ -219,7 +219,7 @@ class PermissionTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionCode(404);
 
-        (new GetInfo($model))->handle(999);
+        (new GetInfo($model))->handle(PermissionRequest::fromArray(['id' => 999]));
     }
 
     public function testGetInfoZeroId(): void
@@ -231,7 +231,7 @@ class PermissionTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionMessage('权限ID不能为空');
 
-        (new GetInfo($model))->handle(0);
+        (new GetInfo($model))->handle(PermissionRequest::fromArray(['id' => 0]));
     }
 
     // ==================== 批量创建 / 批量更新 ====================

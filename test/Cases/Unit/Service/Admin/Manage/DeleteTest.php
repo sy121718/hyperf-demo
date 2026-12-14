@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace HyperfTest\Cases\Unit\Service\Admin\Manage;
 
+use App\Dto\Admin\AdminRequest;
 use App\Exception\BusinessException;
 use App\Model\Admin\SysAdminModel;
 use App\Model\Admin\SysAdminRoleModel;
@@ -50,7 +51,7 @@ class DeleteTest extends TestCase
         $model = Mockery::mock(SysAdminModel::class);
         $model->shouldReceive('findOrNotFound')->with(10, '管理员')->andReturn($admin);
 
-        $result = $this->buildAction($model)->handle(10);
+        $result = $this->buildAction($model)->handle(AdminRequest::fromArray(['id' => 10]));
 
         $this->assertTrue($result);
     }
@@ -67,7 +68,7 @@ class DeleteTest extends TestCase
         $model = Mockery::mock(SysAdminModel::class);
         $model->shouldReceive('findOrNotFound')->with(10, '管理员')->andReturn($admin);
 
-        $this->buildAction($model)->handle(10);
+        $this->buildAction($model)->handle(AdminRequest::fromArray(['id' => 10]));
 
         $this->assertTrue($deleteCalled);
     }
@@ -83,7 +84,7 @@ class DeleteTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionMessage('管理员ID不能为空');
 
-        $this->buildAction($model)->handle(0);
+        $this->buildAction($model)->handle(AdminRequest::fromArray(['id' => 0]));
     }
 
     public function testDeleteFailsWithMissingId(): void
@@ -95,7 +96,7 @@ class DeleteTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionMessage('管理员ID不能为空');
 
-        $this->buildAction($model)->handle(0);
+        $this->buildAction($model)->handle(AdminRequest::fromArray(['id' => 0]));
     }
 
     public function testDeleteFailsWhenAdminNotFound(): void
@@ -108,7 +109,7 @@ class DeleteTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionCode(404);
 
-        $this->buildAction($model)->handle(999);
+        $this->buildAction($model)->handle(AdminRequest::fromArray(['id' => 999]));
     }
 
     public function testDeleteFailsForSuperAdmin(): void
@@ -121,7 +122,7 @@ class DeleteTest extends TestCase
         $this->expectExceptionCode(403);
         $this->expectExceptionMessage('不能删除超级管理员');
 
-        $this->buildAction($model)->handle(10);
+        $this->buildAction($model)->handle(AdminRequest::fromArray(['id' => 10]));
     }
 
     public function testDeleteSuperAdminDoesNotDeleteAnything(): void
@@ -132,7 +133,7 @@ class DeleteTest extends TestCase
         $model->shouldReceive('findOrNotFound')->with(10, '管理员')->andReturn($admin);
 
         try {
-            $this->buildAction($model)->handle(10);
+            $this->buildAction($model)->handle(AdminRequest::fromArray(['id' => 10]));
         } catch (BusinessException) {
         }
 
@@ -160,7 +161,7 @@ class DeleteTest extends TestCase
         $this->mockDeleteChain($sessionModel);
 
         $action = new Delete($model, $roleModel, $sessionModel);
-        $action->handle(10);
+        $action->handle(AdminRequest::fromArray(['id' => 10]));
 
         $this->assertTrue($roleDel);
     }
@@ -184,7 +185,7 @@ class DeleteTest extends TestCase
         $sessionModel->shouldReceive('where')->with('admin_id', 10)->andReturn($sessionBuilder);
 
         $action = new Delete($model, $roleModel, $sessionModel);
-        $action->handle(10);
+        $action->handle(AdminRequest::fromArray(['id' => 10]));
 
         $this->assertTrue($sessionDel);
     }

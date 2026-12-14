@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Service\CronJob;
 
+use App\Dto\CronJob\CronJobRequest;
 use App\Model\CronJob\SysCronJobModel;
 
 class Delete
@@ -21,8 +22,9 @@ class Delete
     ) {
     }
 
-    public function handle(int $id): bool
+    public function handle(CronJobRequest $request): bool
     {
+        $id = (int) $request->id;
         $job = $this->cronJobModel->findOrNotFound($id, '任务');
 
         $job->delete();

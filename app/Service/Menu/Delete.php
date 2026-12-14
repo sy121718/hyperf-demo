@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace App\Service\Menu;
 
 use App\Common\CacheKeys;
+use App\Dto\Menu\MenuRequest;
 use App\Model\Rbac\SysMenuModel;
 use Hyperf\DbConnection\Db;
 use Throwable;
@@ -24,8 +25,9 @@ class Delete
     ) {
     }
 
-    public function handle(int $id): bool
+    public function handle(MenuRequest $request): bool
     {
+        $id = (int) $request->id;
         $menu = $this->menuModel->findOrNotFound($id, '菜单');
 
         Db::beginTransaction();

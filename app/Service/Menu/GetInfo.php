@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Service\Menu;
 
+use App\Dto\Menu\MenuRequest;
 use App\Model\Rbac\SysMenuModel;
 
 class GetInfo
@@ -21,8 +22,9 @@ class GetInfo
     ) {
     }
 
-    public function handle(int $id): array
+    public function handle(MenuRequest $request): array
     {
+        $id = (int) $request->id;
         $menu = $this->menuModel->findOrNotFound($id, '菜单');
 
         return $menu->toArray();

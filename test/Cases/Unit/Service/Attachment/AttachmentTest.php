@@ -87,7 +87,7 @@ class AttachmentTest extends TestCase
         $model = Mockery::mock(SysAttachmentModel::class);
         $model->shouldReceive('findOrNotFound')->with(1, '附件')->andReturn($attachment);
 
-        $this->assertTrue((new Delete($model))->handle(1));
+        $this->assertTrue((new Delete($model))->handle(AttachmentRequest::fromArray(['id' => 1])));
     }
 
     public function testDeleteNotFound(): void
@@ -98,7 +98,7 @@ class AttachmentTest extends TestCase
 
         $this->expectException(BusinessException::class);
         $this->expectExceptionCode(404);
-        (new Delete($model))->handle(999);
+        (new Delete($model))->handle(AttachmentRequest::fromArray(['id' => 999]));
     }
 
     public function testGetListClassExists(): void

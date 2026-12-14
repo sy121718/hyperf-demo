@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace App\Service\Dict;
 
 use App\Common\CacheKeys;
+use App\Dto\Dict\DictRequest;
 use App\Model\System\SysDictItemModel;
 use Psr\SimpleCache\CacheInterface;
 
@@ -24,8 +25,9 @@ class GetItems
     ) {
     }
 
-    public function handle(int $dictId): array
+    public function handle(DictRequest $request): array
     {
+        $dictId = (int) $request->dict_id;
         requireId($dictId, '字典');
 
         $cacheKey = CacheKeys::dictItems($dictId);

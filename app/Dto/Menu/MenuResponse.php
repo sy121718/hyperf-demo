@@ -58,6 +58,14 @@ class MenuResponse extends BaseResponse
     }
 
     /**
+     * 批量删除回执：{ deleted }.
+     */
+    public static function batchDeleted(mixed $result): array
+    {
+        return ['deleted' => $result];
+    }
+
+    /**
      * 把 permission_code 拆成 permission_codes 数组.
      */
     protected static function withPermissionCodes(array $row): array

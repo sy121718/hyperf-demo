@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Service\Admin\Manage;
 
+use App\Dto\Admin\AdminRequest;
 use App\Model\Admin\SysAdminModel;
 
 class ResetFailureCount
@@ -21,8 +22,9 @@ class ResetFailureCount
     ) {
     }
 
-    public function handle(int $id): void
+    public function handle(AdminRequest $request): void
     {
+        $id = (int) $request->id;
         $admin = $this->adminModel->findOrNotFound($id, '管理员');
 
         $admin->login_failure_count = 0;

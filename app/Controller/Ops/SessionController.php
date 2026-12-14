@@ -31,28 +31,27 @@ class SessionController extends AbstractController
         return $this->success(SessionResponse::page($result), '获取成功');
     }
 
-    public function info(): array
+    public function info(SessionRequest $request): array
     {
-        $id = (int) $this->request->route('id', 0);
-        $result = container()->get(SessionAction\GetInfo::class)->handle($id);
+        $result = container()->get(SessionAction\GetInfo::class)->handle($request);
         return $this->success(SessionResponse::detail($result), '获取成功');
     }
 
     public function kickout(SessionRequest $request): array
     {
-        container()->get(SessionAction\Kickout::class)->handle((int) $request->id);
+        container()->get(SessionAction\Kickout::class)->handle($request);
         return $this->success(null, '强制下线成功');
     }
 
     public function clean(): array
     {
         $count = container()->get(SessionAction\CleanExpired::class)->handle();
-        return $this->success(['count' => $count], "清理 {$count} 个过期会话");
+        return $this->success(SessionResponse::count($count), "清理 {$count} 个过期会话");
     }
 
     public function batchKickout(SessionRequest $request): array
     {
         $count = container()->get(SessionAction\BatchKickout::class)->handle($request);
-        return $this->success(['count' => $count], "批量踢出 {$count} 个会话");
+        return $this->success(SessionResponse::count($count), "批量踢出 {$count} 个会话");
     }
 }

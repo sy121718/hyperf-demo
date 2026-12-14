@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Service\CronJob;
 
+use App\Dto\CronJob\CronJobRequest;
 use App\Model\CronJob\SysCronJobModel;
 use Symfony\Component\Process\Process;
 use Throwable;
@@ -25,8 +26,9 @@ class Run
     ) {
     }
 
-    public function handle(int $id): array
+    public function handle(CronJobRequest $request): array
     {
+        $id = (int) $request->id;
         $job = $this->cronJobModel->findOrNotFound($id, '定时任务');
 
         if ($job->status != 1) {

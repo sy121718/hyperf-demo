@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace App\Service\Permission;
 
 use App\Common\CacheKeys;
+use App\Dto\Permission\PermissionRequest;
 use App\Model\Rbac\SysPermissionDictModel;
 use Hyperf\DbConnection\Db;
 use Throwable;
@@ -24,8 +25,9 @@ class Delete
     ) {
     }
 
-    public function handle(int $id): bool
+    public function handle(PermissionRequest $request): bool
     {
+        $id = (int) $request->id;
         $permission = $this->permissionModel->findOrNotFound($id, '权限');
 
         Db::beginTransaction();

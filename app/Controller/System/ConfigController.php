@@ -25,10 +25,9 @@ class ConfigController extends AbstractController
         return $this->success(ConfigResponse::page($result), '获取成功');
     }
 
-    public function info(): array
+    public function info(ConfigRequest $request): array
     {
-        $id = (int) $this->request->route('id', 0);
-        $result = container()->get(ConfigAction\GetInfo::class)->handle($id);
+        $result = container()->get(ConfigAction\GetInfo::class)->handle($request);
         return $this->success(ConfigResponse::detail($result), '获取成功');
     }
 
@@ -44,10 +43,9 @@ class ConfigController extends AbstractController
         return $this->success(ConfigResponse::saved($result), '更新成功');
     }
 
-    public function delete(): array
+    public function delete(ConfigRequest $request): array
     {
-        $id = (int) $this->request->route('id', 0);
-        container()->get(ConfigAction\Delete::class)->handle($id);
+        container()->get(ConfigAction\Delete::class)->handle($request);
         return $this->success(null, '删除成功');
     }
 }

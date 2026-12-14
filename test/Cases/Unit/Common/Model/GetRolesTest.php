@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace HyperfTest\Cases\Unit\Common\Model;
 
+use App\Dto\Admin\AdminRequest;
 use App\Model\Admin\SysAdminModel;
 use App\Service\Admin\Permission\GetRoles;
 use Hyperf\Context\Context;
@@ -50,7 +51,7 @@ class GetRolesTest extends TestCase
             ['admin_code' => 'probe_roles_admin', 'role_code' => 'normal_user', 'create_by' => 1],
         ]);
 
-        $result = new GetRoles($this->container->get(SysAdminModel::class))->handle($adminId);
+        $result = new GetRoles($this->container->get(SysAdminModel::class))->handle(AdminRequest::fromArray(['id' => $adminId]));
 
         self::assertSame($adminId, $result['admin_id']);
         self::assertCount(1, $result['roles'], '应返回该管理员已分配的角色');
@@ -69,7 +70,7 @@ class GetRolesTest extends TestCase
         // belongsToMany 的 join 两侧都有 role_code，必须带表前缀
         $lazyCodes = $lazy->roles()->pluck('sys_role.role_code')->sort()->values()->all();
 
-        $result = new GetRoles($this->container->get(SysAdminModel::class))->handle($adminId);
+        $result = new GetRoles($this->container->get(SysAdminModel::class))->handle(AdminRequest::fromArray(['id' => $adminId]));
         $eagerCodes = array_column($result['roles'], 'role_code');
         sort($eagerCodes);
 
@@ -80,7 +81,7 @@ class GetRolesTest extends TestCase
     {
         $adminId = $this->seedAdmin('probe_roles_admin');
 
-        $result = new GetRoles($this->container->get(SysAdminModel::class))->handle($adminId);
+        $result = new GetRoles($this->container->get(SysAdminModel::class))->handle(AdminRequest::fromArray(['id' => $adminId]));
 
         self::assertSame([], $result['roles']);
     }

@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Service\Attachment;
 
+use App\Dto\Attachment\AttachmentRequest;
 use App\Model\Attachment\SysAttachmentModel;
 
 class Delete
@@ -21,8 +22,9 @@ class Delete
     ) {
     }
 
-    public function handle(int $id): bool
+    public function handle(AttachmentRequest $request): bool
     {
+        $id = (int) $request->id;
         $attachment = $this->attachmentModel->findOrNotFound($id, '附件');
 
         $attachment->delete();

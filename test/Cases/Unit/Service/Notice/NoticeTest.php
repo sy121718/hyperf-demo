@@ -37,6 +37,7 @@ class NoticeTest extends TestCase
     {
         Mockery::close();
         Context::destroy('currentUser');
+        Context::destroy('auth_user');
     }
 
     // ==================== Request DTO ====================
@@ -202,8 +203,11 @@ class NoticeTest extends TestCase
         $readModel = Mockery::mock(NoticeReadModel::class);
         $readModel->shouldReceive('getTable')->andReturn('notice_read');
 
+        // userId 由 Action 内部从登录态取，测试通过协程上下文提供
+        Context::set('auth_user', ['id' => 1, 'username' => 'tester', 'is_admin' => 0]);
+
         $action = new GetUnreadCount($noticeModel, $readModel);
-        $this->assertSame(7, $action->handle(1));
+        $this->assertSame(7, $action->handle());
     }
 
     public function testGetUnreadCountZeroUser(): void
@@ -211,10 +215,12 @@ class NoticeTest extends TestCase
         $noticeModel = Mockery::mock(NoticeModel::class);
         $readModel = Mockery::mock(NoticeReadModel::class);
 
+        Context::set('auth_user', ['id' => 0, 'username' => 'tester', 'is_admin' => 0]);
+
         $action = new GetUnreadCount($noticeModel, $readModel);
 
         $this->expectException(BusinessException::class);
-        $action->handle(0);
+        $action->handle();
     }
 
     public function testGetUnreadCountAllRead(): void
@@ -225,8 +231,10 @@ class NoticeTest extends TestCase
         $readModel = Mockery::mock(NoticeReadModel::class);
         $readModel->shouldReceive('getTable')->andReturn('notice_read');
 
+        Context::set('auth_user', ['id' => 1, 'username' => 'tester', 'is_admin' => 0]);
+
         $action = new GetUnreadCount($noticeModel, $readModel);
-        $this->assertSame(0, $action->handle(1));
+        $this->assertSame(0, $action->handle());
     }
 
     // ==================== SetTargets ====================
@@ -331,7 +339,7 @@ class NoticeTest extends TestCase
         $noticeModel = Mockery::mock(NoticeModel::class);
         $noticeModel->shouldReceive('findOrNotFound')->with(1, '通知')->andReturn($notice);
 
-        $this->assertTrue((new Withdraw($noticeModel))->handle(1));
+        $this->assertTrue((new Withdraw($noticeModel))->handle(NoticeRequest::fromArray(['id' => 1])));
     }
 
     /**
@@ -347,7 +355,7 @@ class NoticeTest extends TestCase
         $noticeModel->shouldReceive('findOrNotFound')->with(1, '通知')->andReturn($notice);
 
         $this->expectException(BusinessException::class);
-        (new Withdraw($noticeModel))->handle(1);
+        (new Withdraw($noticeModel))->handle(NoticeRequest::fromArray(['id' => 1]));
     }
 
     public function testWithdrawRejectsAlreadyWithdrawnNotice(): void
@@ -360,6 +368,6 @@ class NoticeTest extends TestCase
         $noticeModel->shouldReceive('findOrNotFound')->with(1, '通知')->andReturn($notice);
 
         $this->expectException(BusinessException::class);
-        (new Withdraw($noticeModel))->handle(1);
+        (new Withdraw($noticeModel))->handle(NoticeRequest::fromArray(['id' => 1]));
     }
 }

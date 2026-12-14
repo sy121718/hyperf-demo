@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Service\Notice;
 
+use App\Dto\Notice\NoticeRequest;
 use App\Model\Notify\NoticeModel;
 use Hyperf\DbConnection\Db;
 use Throwable;
@@ -23,8 +24,10 @@ class Withdraw
     ) {
     }
 
-    public function handle(int $id): bool
+    public function handle(NoticeRequest $request): bool
     {
+        $id = (int) $request->id;
+
         Db::beginTransaction();
         try {
             $notice = $this->noticeModel->findOrNotFound($id, '通知');

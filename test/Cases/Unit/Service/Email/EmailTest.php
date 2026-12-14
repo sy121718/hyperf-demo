@@ -98,7 +98,7 @@ class EmailTest extends TestCase
         $model->shouldReceive('findOrNotFound')->with(1, '邮件模板')->andReturn($template);
 
         $action = new Delete($model);
-        $this->assertTrue($action->handle(1));
+        $this->assertTrue($action->handle(EmailRequest::fromArray(['id' => 1])));
     }
 
     public function testTemplateDeleteNotFound(): void
@@ -110,7 +110,7 @@ class EmailTest extends TestCase
         $action = new Delete($model);
 
         $this->expectException(BusinessException::class);
-        $action->handle(999);
+        $action->handle(EmailRequest::fromArray(['id' => 999]));
     }
 
     public function testSendNoRecipient(): void

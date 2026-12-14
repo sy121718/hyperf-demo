@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace App\Service\Dict;
 
 use App\Common\CacheKeys;
+use App\Dto\Dict\DictRequest;
 use App\Model\System\SysDictModel;
 
 class Delete
@@ -22,8 +23,9 @@ class Delete
     ) {
     }
 
-    public function handle(int $id): bool
+    public function handle(DictRequest $request): bool
     {
+        $id = (int) $request->id;
         $dict = $this->dictModel->findOrNotFound($id, '字典');
 
         $dict->delete();

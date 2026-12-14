@@ -31,8 +31,10 @@ class GetUnreadCount
      * 用户看到的未读数小于实际。用 NOT EXISTS 直接数「没读过的已发布通知」，
      * 两个集合天然同口径。
      */
-    public function handle(int $userId): int
+    public function handle(): int
     {
+        // 未读数归属登录用户，userId 由登录态决定，不接受请求传入
+        $userId = (int) currentUser('id');
         requireId($userId, '用户');
 
         return (int) $this->noticeModel

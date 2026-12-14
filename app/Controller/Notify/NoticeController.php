@@ -31,17 +31,16 @@ class NoticeController extends AbstractController
         return $this->success(NoticeResponse::page($result), '获取成功');
     }
 
-    public function info(): array
+    public function info(NoticeRequest $request): array
     {
-        $id = (int) $this->request->route('id', 0);
-        $result = container()->get(NoticeAction\GetInfo::class)->handle($id);
+        $result = container()->get(NoticeAction\GetInfo::class)->handle($request);
         return $this->success(NoticeResponse::detail($result), '获取成功');
     }
 
     public function create(NoticeRequest $request): array
     {
         $id = container()->get(NoticeAction\Create::class)->handle($request);
-        return $this->success(['id' => $id], '创建成功');
+        return $this->success(NoticeResponse::created($id), '创建成功');
     }
 
     public function update(NoticeRequest $request): array
@@ -50,10 +49,9 @@ class NoticeController extends AbstractController
         return $this->success(null, '更新成功');
     }
 
-    public function delete(): array
+    public function delete(NoticeRequest $request): array
     {
-        $id = (int) $this->request->route('id', 0);
-        container()->get(NoticeAction\Delete::class)->handle($id);
+        container()->get(NoticeAction\Delete::class)->handle($request);
         return $this->success(null, '删除成功');
     }
 
@@ -65,9 +63,8 @@ class NoticeController extends AbstractController
 
     public function withdraw(NoticeRequest $request): array
     {
-        // 撤回接口的 id 在请求体里（路由未带参数）
-        $id = (int) ($request->id ?? $this->request->route('id', 0));
-        container()->get(NoticeAction\Withdraw::class)->handle($id);
+        // 撤回接口的 id 在请求体里（路由未带参数），由 rules 的 withdraw 分支校验
+        container()->get(NoticeAction\Withdraw::class)->handle($request);
         return $this->success(null, '撤回成功');
     }
 
@@ -94,20 +91,20 @@ class NoticeController extends AbstractController
 
     public function unreadCount(): array
     {
-        $userId = (int) currentUser('id');
-        $result = container()->get(NoticeAction\GetUnreadCount::class)->handle($userId);
-        return $this->success(['count' => $result], '获取成功');
+        // 未读数归属登录用户，userId 由 Action 内部从登录态取
+        $result = container()->get(NoticeAction\GetUnreadCount::class)->handle();
+        return $this->success(NoticeResponse::count($result), '获取成功');
     }
 
     public function statistics(NoticeRequest $request): array
     {
         $result = container()->get(NoticeAction\GetStatistics::class)->handle($request);
-        return $this->success($result, '获取成功');
+        return $this->success(NoticeResponse::statistics($result), '获取成功');
     }
 
     public function batchPush(NoticeRequest $request): array
     {
         $result = container()->get(NoticeAction\BatchPushToUsers::class)->handle($request);
-        return $this->success(['count' => $result], '推送成功');
+        return $this->success(NoticeResponse::count($result), '推送成功');
     }
 }

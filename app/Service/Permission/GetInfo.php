@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Service\Permission;
 
+use App\Dto\Permission\PermissionRequest;
 use App\Model\Rbac\SysPermissionDictModel;
 
 class GetInfo
@@ -21,8 +22,9 @@ class GetInfo
     ) {
     }
 
-    public function handle(int $id): array
+    public function handle(PermissionRequest $request): array
     {
+        $id = (int) $request->id;
         $permission = $this->permissionModel->findOrNotFound($id, '权限');
 
         return $permission->toArray();

@@ -14,6 +14,7 @@ namespace App\Controller\System;
 
 use App\Controller\AbstractController;
 use App\Dto\Admin\AdminRequest;
+use App\Dto\Auth\AuthResponse;
 use App\Dto\Auth\LoginRequest;
 use App\Service\Admin\Auth as AuthAction;
 use App\Service\Admin\Permission as PermissionAction;
@@ -33,7 +34,7 @@ class AuthController extends AbstractController
     public function login(LoginRequest $request): array
     {
         $result = container()->get(AuthAction\Login::class)->handle($request);
-        return $this->success($result, '登录成功');
+        return $this->success(AuthResponse::login($result), '登录成功');
     }
 
     /**
@@ -55,7 +56,7 @@ class AuthController extends AbstractController
     public function profile(): array
     {
         $result = container()->get(ProfileAction\GetProfile::class)->handle();
-        return $this->success($result, '获取成功');
+        return $this->success(AuthResponse::profile($result), '获取成功');
     }
 
     /**
@@ -64,7 +65,7 @@ class AuthController extends AbstractController
     public function permissions(): array
     {
         $result = container()->get(PermissionAction\GetMine::class)->handle();
-        return $this->success($result, '获取成功');
+        return $this->success(AuthResponse::permissions($result), '获取成功');
     }
 
     public function updateProfile(AdminRequest $request): array

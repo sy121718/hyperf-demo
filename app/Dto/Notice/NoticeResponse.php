@@ -40,4 +40,28 @@ class NoticeResponse extends BaseResponse
     {
         return ['id', 'title'];
     }
+
+    /**
+     * 创建回执：{ id }。Create Action 只返回主键，不是行记录.
+     */
+    public static function created(int $id): array
+    {
+        return ['id' => $id];
+    }
+
+    /**
+     * 计数回执：{ count }.
+     */
+    public static function count(int $count): array
+    {
+        return ['count' => $count];
+    }
+
+    /**
+     * 统计回执：{ type_stats, status_stats, total_read_count, date_range }.
+     */
+    public static function statistics(array $result): array
+    {
+        return static::pick($result, ['type_stats', 'status_stats', 'total_read_count', 'date_range']);
+    }
 }

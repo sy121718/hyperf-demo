@@ -25,18 +25,16 @@ class DictController extends AbstractController
         return $this->success(DictResponse::collection($result), '获取成功');
     }
 
-    public function info(): array
+    public function info(DictRequest $request): array
     {
-        $id = (int) $this->request->route('id', 0);
-        $result = container()->get(DictAction\GetInfo::class)->handle($id);
+        $result = container()->get(DictAction\GetInfo::class)->handle($request);
         return $this->success(DictResponse::detail($result), '获取成功');
     }
 
-    public function items(): array
+    public function items(DictRequest $request): array
     {
-        $dictId = (int) $this->request->route('dict_id', 0);
-        $result = container()->get(DictAction\GetItems::class)->handle($dictId);
-        return $this->success($result, '获取成功');
+        $result = container()->get(DictAction\GetItems::class)->handle($request);
+        return $this->success(DictResponse::items($result), '获取成功');
     }
 
     public function create(DictRequest $request): array
@@ -51,10 +49,9 @@ class DictController extends AbstractController
         return $this->success(DictResponse::saved($result), '更新成功');
     }
 
-    public function delete(): array
+    public function delete(DictRequest $request): array
     {
-        $id = (int) $this->request->route('id', 0);
-        container()->get(DictAction\Delete::class)->handle($id);
+        container()->get(DictAction\Delete::class)->handle($request);
         return $this->success(null, '删除成功');
     }
 }

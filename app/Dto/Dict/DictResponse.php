@@ -37,4 +37,16 @@ class DictResponse extends BaseResponse
     {
         return ['id', 'dict_code', 'dict_name'];
     }
+
+    /**
+     * 字典项列表：[{ id, item_label, item_value, sort_order }].
+     *
+     * @param array<int, mixed> $rows
+     */
+    public static function items(array $rows): array
+    {
+        $fields = ['id', 'item_label', 'item_value', 'sort_order'];
+
+        return array_map(static fn ($row) => static::pick(static::normalize($row), $fields), $rows);
+    }
 }

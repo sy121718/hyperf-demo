@@ -37,23 +37,21 @@ class MenuController extends AbstractController
         return $this->success(MenuResponse::saved($result), '更新成功');
     }
 
-    public function delete(): array
+    public function delete(MenuRequest $request): array
     {
-        $id = (int) $this->request->route('id', 0);
-        container()->get(MenuAction\Delete::class)->handle($id);
+        container()->get(MenuAction\Delete::class)->handle($request);
         return $this->success(null, '删除成功');
     }
 
-    public function info(): array
+    public function info(MenuRequest $request): array
     {
-        $id = (int) $this->request->route('id', 0);
-        $result = container()->get(MenuAction\GetInfo::class)->handle($id);
+        $result = container()->get(MenuAction\GetInfo::class)->handle($request);
         return $this->success(MenuResponse::detail($result), '获取成功');
     }
 
     public function batchDelete(MenuRequest $request): array
     {
         $result = container()->get(MenuAction\BatchDelete::class)->handle($request);
-        return $this->success(['deleted' => $result], '批量删除成功');
+        return $this->success(MenuResponse::batchDeleted($result), '批量删除成功');
     }
 }

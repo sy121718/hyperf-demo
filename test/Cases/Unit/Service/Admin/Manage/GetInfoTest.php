@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace HyperfTest\Cases\Unit\Service\Admin\Manage;
 
+use App\Dto\Admin\AdminRequest;
 use App\Exception\BusinessException;
 use App\Model\Admin\SysAdminModel;
 use App\Service\Admin\Manage\GetInfo;
@@ -55,7 +56,7 @@ class GetInfoTest extends TestCase
             ->with(5, '管理员', ['roles', 'sessions'])
             ->andReturn($admin);
 
-        $result = $this->buildAction($model)->handle(5);
+        $result = $this->buildAction($model)->handle(AdminRequest::fromArray(['id' => 5]));
 
         $this->assertSame(5, $result['id']);
         $this->assertArrayHasKey('roles', $result);
@@ -73,7 +74,7 @@ class GetInfoTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionMessage('管理员ID不能为空');
 
-        $this->buildAction($model)->handle(0);
+        $this->buildAction($model)->handle(AdminRequest::fromArray(['id' => 0]));
     }
 
     public function testGetInfoFailsWithNegativeId(): void
@@ -85,7 +86,7 @@ class GetInfoTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionMessage('管理员ID不能为空');
 
-        $this->buildAction($model)->handle(-1);
+        $this->buildAction($model)->handle(AdminRequest::fromArray(['id' => -1]));
     }
 
     public function testGetInfoFailsWhenNotFound(): void
@@ -98,7 +99,7 @@ class GetInfoTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionCode(404);
 
-        $this->buildAction($model)->handle(999);
+        $this->buildAction($model)->handle(AdminRequest::fromArray(['id' => 999]));
     }
 
     private function buildAction(?MockInterface $model = null): GetInfo

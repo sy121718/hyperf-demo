@@ -92,7 +92,7 @@ class CronJobTest extends TestCase
         $model = Mockery::mock(SysCronJobModel::class);
         $model->shouldReceive('findOrNotFound')->with(1, '任务')->andReturn($job);
 
-        $result = (new GetInfo($model))->handle(1);
+        $result = (new GetInfo($model))->handle(CronJobRequest::fromArray(['id' => 1]));
 
         $this->assertEquals('测试任务', $result['job_name']);
     }
@@ -104,7 +104,7 @@ class CronJobTest extends TestCase
             ->andThrow(new BusinessException(404, '任务不存在'));
 
         $this->expectException(BusinessException::class);
-        (new GetInfo($model))->handle(999);
+        (new GetInfo($model))->handle(CronJobRequest::fromArray(['id' => 999]));
     }
 
     public function testUpdateSuccess(): void
@@ -147,7 +147,7 @@ class CronJobTest extends TestCase
         $model = Mockery::mock(SysCronJobModel::class);
         $model->shouldReceive('findOrNotFound')->with(1, '任务')->andReturn($job);
 
-        $this->assertTrue((new Delete($model))->handle(1));
+        $this->assertTrue((new Delete($model))->handle(CronJobRequest::fromArray(['id' => 1])));
     }
 
     public function testDeleteNotFound(): void
@@ -157,6 +157,6 @@ class CronJobTest extends TestCase
             ->andThrow(new BusinessException(404, '任务不存在'));
 
         $this->expectException(BusinessException::class);
-        (new Delete($model))->handle(999);
+        (new Delete($model))->handle(CronJobRequest::fromArray(['id' => 999]));
     }
 }

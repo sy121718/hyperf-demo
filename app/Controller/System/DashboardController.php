@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace App\Controller\System;
 
 use App\Controller\AbstractController;
+use App\Dto\Dashboard\DashboardResponse;
 use App\Service\Dashboard as DashboardAction;
 
 class DashboardController extends AbstractController
@@ -31,6 +32,6 @@ class DashboardController extends AbstractController
         $cards = container()->get(DashboardAction\GetOverview::class)->handle($permissionCodes);
         $activity = container()->get(DashboardAction\GetActivity::class)->handle($permissionCodes);
 
-        return $this->success(['cards' => $cards, 'activity' => $activity], '获取成功');
+        return $this->success(DashboardResponse::overview($cards, $activity), '获取成功');
     }
 }

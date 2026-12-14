@@ -97,6 +97,10 @@ class EmailRequest extends BaseRequestDto
                 'variables' => 'nullable|array',
                 'status' => 'nullable|in:0,1',
             ],
+            // 模板删除：主键在路由参数里，由基类 validationData() 并入校验数据
+            'templateDelete' => [
+                'id' => 'required|integer|min:1',
+            ],
             default => [],
         };
     }

@@ -97,8 +97,10 @@ class NoticeRequest extends BaseRequestDto
                 'target_users' => 'required|array|min:1',
                 'target_users.*' => 'integer|min:1',
             ],
-            // 详情只需主键，走路由参数
-            'info' => [],
+            // 详情/删除只需主键：路由参数由基类 validationData() 并入校验数据
+            'info', 'delete' => [
+                'id' => 'required|integer|min:1',
+            ],
             'statistics' => [
                 'start_date' => 'nullable|date',
                 'end_date' => 'nullable|date',

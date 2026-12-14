@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Service\CronJob;
 
+use App\Dto\CronJob\CronJobRequest;
 use App\Model\CronJob\SysCronJobModel;
 use Hyperf\Crontab\Parser;
 
@@ -54,7 +55,8 @@ class RunDue
                 continue;
             }
 
-            $this->run->handle((int) $job->id);
+            // 调度器没有 HTTP 上下文，用 fromArray 脱离请求构造 DTO
+            $this->run->handle(CronJobRequest::fromArray(['id' => (int) $job->id]));
             $executed[] = ['job_id' => (int) $job->id, 'job_name' => (string) $job->job_name];
         }
 

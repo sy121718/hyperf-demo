@@ -43,10 +43,9 @@ class AttachmentController extends AbstractController
         return $this->success(AttachmentResponse::saved($result), '更新成功');
     }
 
-    public function delete(): array
+    public function delete(AttachmentRequest $request): array
     {
-        $id = (int) $this->request->route('id', 0);
-        container()->get(AttachmentAction\Delete::class)->handle($id);
+        container()->get(AttachmentAction\Delete::class)->handle($request);
         return $this->success(null, '删除成功');
     }
 }

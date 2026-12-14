@@ -86,6 +86,10 @@ class AttachmentRequest extends BaseRequestDto
                 'storage_type' => 'nullable|string|max:50',
                 'status' => 'nullable|in:0,1',
             ],
+            // 单行操作：主键在路由参数里，由基类 validationData() 并入校验数据
+            'delete' => [
+                'id' => 'required|integer|min:1',
+            ],
             default => [],
         };
     }

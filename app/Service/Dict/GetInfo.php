@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Service\Dict;
 
+use App\Dto\Dict\DictRequest;
 use App\Model\System\SysDictModel;
 
 class GetInfo
@@ -21,8 +22,9 @@ class GetInfo
     ) {
     }
 
-    public function handle(int $id): array
+    public function handle(DictRequest $request): array
     {
+        $id = (int) $request->id;
         $dict = $this->dictModel->findOrNotFound($id, '字典', ['items']);
 
         return $dict->toArray();

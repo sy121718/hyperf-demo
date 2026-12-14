@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Service\Admin\Manage;
 
+use App\Dto\Admin\AdminRequest;
 use App\Model\Admin\SysAdminModel;
 use App\Model\Admin\SysAdminRoleModel;
 use App\Model\Admin\SysAdminSessionsModel;
@@ -27,8 +28,9 @@ class Delete
     ) {
     }
 
-    public function handle(int $id): bool
+    public function handle(AdminRequest $request): bool
     {
+        $id = (int) $request->id;
         $admin = $this->adminModel->findOrNotFound($id, '管理员');
         $admin->is_admin === 1 && paramError('不能删除超级管理员', 403);
 

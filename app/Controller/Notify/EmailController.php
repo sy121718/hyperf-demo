@@ -23,7 +23,7 @@ class EmailController extends AbstractController
     public function send(EmailRequest $request): array
     {
         $result = container()->get(SendAction\Send::class)->handle($request);
-        return $this->success($result, '发送成功');
+        return $this->success(EmailResponse::send($result), '发送成功');
     }
 
     public function sendRecords(EmailRequest $request): array
@@ -62,10 +62,9 @@ class EmailController extends AbstractController
         return $this->success(EmailResponse::saved($result), '更新成功');
     }
 
-    public function templateDelete(): array
+    public function templateDelete(EmailRequest $request): array
     {
-        $id = (int) $this->request->route('id', 0);
-        container()->get(TemplateAction\Delete::class)->handle($id);
+        container()->get(TemplateAction\Delete::class)->handle($request);
         return $this->success(null, '删除成功');
     }
 }

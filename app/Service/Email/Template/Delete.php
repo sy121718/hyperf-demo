@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Service\Email\Template;
 
+use App\Dto\Email\EmailRequest;
 use App\Model\Notify\EmailTemplateModel;
 
 class Delete
@@ -21,8 +22,9 @@ class Delete
     ) {
     }
 
-    public function handle(int $id): bool
+    public function handle(EmailRequest $request): bool
     {
+        $id = (int) $request->id;
         $template = $this->templateModel->findOrNotFound($id, '邮件模板');
 
         $template->delete();

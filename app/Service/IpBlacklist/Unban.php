@@ -14,6 +14,7 @@ namespace App\Service\IpBlacklist;
 
 use App\Common\CacheKeys;
 use App\Common\Enum\IpBlacklistStatus;
+use App\Dto\IpBlacklist\IpBlacklistRequest;
 use App\Model\System\IpBlacklistModel;
 
 class Unban
@@ -23,8 +24,9 @@ class Unban
     ) {
     }
 
-    public function handle(int $id): array
+    public function handle(IpBlacklistRequest $request): array
     {
+        $id = (int) $request->id;
         $record = $this->model->findOrNotFound($id, '拉黑记录');
 
         $record->status !== IpBlacklistStatus::ACTIVE

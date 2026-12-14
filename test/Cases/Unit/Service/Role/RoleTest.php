@@ -188,7 +188,7 @@ class RoleTest extends TestCase
         $adminRoleModel = Mockery::mock(SysAdminRoleModel::class);
         $adminRoleModel->shouldReceive('where->exists')->andReturn(false);
 
-        $this->assertTrue((new Delete($model, $adminRoleModel))->handle(1));
+        $this->assertTrue((new Delete($model, $adminRoleModel))->handle(RoleRequest::fromArray(['id' => 1])));
     }
 
     public function testDeleteRejectedWhenAssignedToAdmin(): void
@@ -205,7 +205,7 @@ class RoleTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionMessage('角色存在关联的用户，无法删除');
 
-        (new Delete($model, $adminRoleModel))->handle(1);
+        (new Delete($model, $adminRoleModel))->handle(RoleRequest::fromArray(['id' => 1]));
     }
 
     public function testDeleteZeroId(): void
@@ -217,7 +217,7 @@ class RoleTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionMessage('角色ID不能为空');
 
-        (new Delete($model, Mockery::mock(SysAdminRoleModel::class)))->handle(0);
+        (new Delete($model, Mockery::mock(SysAdminRoleModel::class)))->handle(RoleRequest::fromArray(['id' => 0]));
     }
 
     // ==================== GetInfo ====================
@@ -230,7 +230,7 @@ class RoleTest extends TestCase
         $model = Mockery::mock(SysRoleModel::class);
         $model->shouldReceive('findOrNotFound')->with(1, '角色')->andReturn($role);
 
-        $result = (new GetInfo($model))->handle(1);
+        $result = (new GetInfo($model))->handle(RoleRequest::fromArray(['id' => 1]));
 
         $this->assertSame('ops', $result['role_code']);
     }
@@ -244,7 +244,7 @@ class RoleTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionCode(404);
 
-        (new GetInfo($model))->handle(999);
+        (new GetInfo($model))->handle(RoleRequest::fromArray(['id' => 999]));
     }
 
     // ==================== BatchDelete ====================
@@ -299,7 +299,7 @@ class RoleTest extends TestCase
         $menuModel = Mockery::mock(SysMenuModel::class);
         $menuModel->shouldReceive('whereIn->get')->andReturn([$menuA, $menuB, $menuC]);
 
-        $result = (new AssignMenus($model, $menuModel))->handle('ops', [1, 2, 3]);
+        $result = (new AssignMenus($model, $menuModel))->handle(RoleRequest::fromArray(['role_code' => 'ops', 'menu_ids' => [1, 2, 3]]));
 
         $this->assertSame('ops', $result['role_code']);
     }
@@ -312,7 +312,7 @@ class RoleTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionMessage('角色标识不能为空');
 
-        (new AssignMenus($model, $menuModel))->handle('', [1]);
+        (new AssignMenus($model, $menuModel))->handle(RoleRequest::fromArray(['role_code' => '', 'menu_ids' => [1]]));
     }
 
     // ==================== AssignPermissions ====================

@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Service\Admin\Permission;
 
+use App\Dto\Admin\AdminRequest;
 use App\Model\Admin\SysAdminModel;
 
 class GetPermissions
@@ -21,8 +22,9 @@ class GetPermissions
     ) {
     }
 
-    public function handle(int $staffId): array
+    public function handle(AdminRequest $request): array
     {
+        $staffId = (int) $request->id;
         $admin = $this->adminModel->findOrNotFound($staffId, '管理员', ['roles']);
 
         $permissions = [];

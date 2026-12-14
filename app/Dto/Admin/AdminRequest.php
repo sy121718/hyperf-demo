@@ -116,6 +116,10 @@ class AdminRequest extends BaseRequestDto
                 'role_ids' => 'required|array|min:1',
                 'role_ids.*' => 'integer|min:1',
             ],
+            // 单行操作：主键在路由参数里，由基类 validationData() 并入校验数据
+            'delete', 'info', 'ban', 'unban', 'kick', 'resetFailure', 'fullInfo', 'getRoles', 'getPermissions' => [
+                'id' => 'required|integer|min:1',
+            ],
             default => [],
         };
     }

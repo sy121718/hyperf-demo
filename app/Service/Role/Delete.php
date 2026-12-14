@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace App\Service\Role;
 
 use App\Common\CacheKeys;
+use App\Dto\Role\RoleRequest;
 use App\Model\Admin\SysAdminRoleModel;
 use App\Model\Rbac\SysRoleModel;
 use Hyperf\DbConnection\Db;
@@ -26,8 +27,9 @@ class Delete
     ) {
     }
 
-    public function handle(int $id): bool
+    public function handle(RoleRequest $request): bool
     {
+        $id = (int) $request->id;
         $role = $this->roleModel->findOrNotFound($id, '角色');
 
         $this->adminRoleModel->where('role_code', $role->role_code)->exists()

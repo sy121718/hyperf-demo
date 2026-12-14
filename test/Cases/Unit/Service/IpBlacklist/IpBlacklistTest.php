@@ -115,7 +115,7 @@ class IpBlacklistTest extends TestCase
         $model = Mockery::mock(IpBlacklistModel::class);
         $model->shouldReceive('findOrNotFound')->with(1, '拉黑记录')->andReturn($record);
 
-        $result = (new Unban($model))->handle(1);
+        $result = (new Unban($model))->handle(IpBlacklistRequest::fromArray(['id' => 1]));
 
         $this->assertSame(IpBlacklistStatus::MANUAL_LIFTED->value, $result['status']);
     }
@@ -129,7 +129,7 @@ class IpBlacklistTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionCode(404);
 
-        (new Unban($model))->handle(999);
+        (new Unban($model))->handle(IpBlacklistRequest::fromArray(['id' => 999]));
     }
 
     public function testUnbanAlreadyLifted(): void
@@ -143,7 +143,7 @@ class IpBlacklistTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionMessage('该记录已失效或已被解除');
 
-        (new Unban($model))->handle(1);
+        (new Unban($model))->handle(IpBlacklistRequest::fromArray(['id' => 1]));
     }
 
     public function testUnbanZeroId(): void
@@ -158,7 +158,7 @@ class IpBlacklistTest extends TestCase
         $this->expectExceptionCode(400);
         $this->expectExceptionMessage('拉黑记录ID不能为空');
 
-        (new Unban($model))->handle(0);
+        (new Unban($model))->handle(IpBlacklistRequest::fromArray(['id' => 0]));
     }
 
     public function testCheckIpBanned(): void
@@ -176,7 +176,7 @@ class IpBlacklistTest extends TestCase
         $model = Mockery::mock(IpBlacklistModel::class);
         $model->shouldReceive('activeForIp')->with('1.2.3.4')->andReturn($builder);
 
-        $result = (new CheckIp($model, $cache))->handle('1.2.3.4');
+        $result = (new CheckIp($model, $cache))->handle(IpBlacklistRequest::fromArray(['ip_address' => '1.2.3.4']));
 
         $this->assertNotNull($result);
         $this->assertSame('1.2.3.4', $result['ip_address']);
@@ -194,7 +194,7 @@ class IpBlacklistTest extends TestCase
         $model = Mockery::mock(IpBlacklistModel::class);
         $model->shouldReceive('activeForIp')->with('5.6.7.8')->andReturn($builder);
 
-        $result = (new CheckIp($model, $cache))->handle('5.6.7.8');
+        $result = (new CheckIp($model, $cache))->handle(IpBlacklistRequest::fromArray(['ip_address' => '5.6.7.8']));
 
         $this->assertNull($result);
     }

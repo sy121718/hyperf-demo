@@ -33,17 +33,17 @@ class IpBlacklistController extends AbstractController
 
     public function unban(IpBlacklistRequest $request): array
     {
-        $result = container()->get(IpBlacklistAction\Unban::class)->handle((int) $request->id);
+        $result = container()->get(IpBlacklistAction\Unban::class)->handle($request);
         return $this->success(IpBlacklistResponse::saved($result), '解除拉黑成功');
     }
 
     public function check(IpBlacklistRequest $request): array
     {
-        $result = container()->get(IpBlacklistAction\CheckIp::class)->handle((string) $request->ip_address);
+        $result = container()->get(IpBlacklistAction\CheckIp::class)->handle($request);
 
-        return $this->success([
-            'is_banned' => $result !== null,
-            'ban_info' => $result ? IpBlacklistResponse::detail($result) : null,
-        ], $result ? 'IP已被拉黑' : 'IP未被拉黑');
+        return $this->success(
+            IpBlacklistResponse::check($result),
+            $result ? 'IP已被拉黑' : 'IP未被拉黑'
+        );
     }
 }

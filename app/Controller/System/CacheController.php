@@ -14,6 +14,7 @@ namespace App\Controller\System;
 
 use App\Controller\AbstractController;
 use App\Dto\Cache\CacheRequest;
+use App\Dto\Cache\CacheResponse;
 use App\Service\Cache\ClearCache;
 
 class CacheController extends AbstractController
@@ -25,7 +26,7 @@ class CacheController extends AbstractController
     public function modules(): array
     {
         $modules = container()->get(ClearCache::class)->getModules();
-        return $this->success($modules);
+        return $this->success(CacheResponse::modules($modules));
     }
 
     /**
@@ -40,6 +41,6 @@ class CacheController extends AbstractController
 
         $msg = $result['is_full_clear'] ? '全部缓存已清除' : '选中模块缓存已清除';
 
-        return $this->success($result, $msg);
+        return $this->success(CacheResponse::clear($result), $msg);
     }
 }

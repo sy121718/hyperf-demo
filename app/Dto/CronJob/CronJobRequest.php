@@ -73,6 +73,10 @@ class CronJobRequest extends BaseRequestDto
                 'status' => 'nullable|in:0,1',
                 'job_category' => 'nullable|string|max:50',
             ],
+            // 单行操作：主键在路由参数里，由基类 validationData() 并入校验数据
+            'info', 'delete', 'run' => [
+                'id' => 'required|integer|min:1',
+            ],
             default => [],
         };
     }

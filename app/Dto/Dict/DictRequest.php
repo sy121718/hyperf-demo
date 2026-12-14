@@ -23,6 +23,11 @@ class DictRequest extends BaseRequestDto
 {
     public readonly ?int $id;
 
+    /**
+     * 字典项接口的主键：路由参数叫 dict_id（/api/dict/items/{dict_id}），不是 id.
+     */
+    public readonly ?int $dict_id;
+
     public readonly ?string $dict_name;
 
     public readonly ?string $dict_code;
@@ -52,12 +57,21 @@ class DictRequest extends BaseRequestDto
                 'dict_type' => 'nullable|string|max:50',
                 'status' => 'nullable|in:0,1',
             ],
+            // 单行操作：主键在路由参数里，由基类 validationData() 并入校验数据
+            'info', 'delete' => [
+                'id' => 'required|integer|min:1',
+            ],
+            // 字典项列表：主键路由参数名是 dict_id
+            'items' => [
+                'dict_id' => 'required|integer|min:1',
+            ],
             default => [],
         };
     }
 
     protected function virtualFields(): array
     {
-        return ['id'];
+        // dict_id 只用于查询字典项，不写字典主表
+        return ['id', 'dict_id'];
     }
 }

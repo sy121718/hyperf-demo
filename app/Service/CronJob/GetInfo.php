@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Service\CronJob;
 
+use App\Dto\CronJob\CronJobRequest;
 use App\Model\CronJob\SysCronJobModel;
 
 class GetInfo
@@ -21,8 +22,9 @@ class GetInfo
     ) {
     }
 
-    public function handle(int $id): array
+    public function handle(CronJobRequest $request): array
     {
+        $id = (int) $request->id;
         $job = $this->cronJobModel->findOrNotFound($id, '任务');
 
         return $job->toArray();

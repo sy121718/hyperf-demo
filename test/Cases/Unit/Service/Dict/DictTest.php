@@ -128,7 +128,7 @@ class DictTest extends TestCase
         $model = Mockery::mock(SysDictModel::class);
         $model->shouldReceive('findOrNotFound')->with(1, '字典')->andReturn($dict);
 
-        $result = (new Delete($model))->handle(1);
+        $result = (new Delete($model))->handle(DictRequest::fromArray(['id' => 1]));
 
         $this->assertTrue($result);
     }
@@ -142,7 +142,7 @@ class DictTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionCode(404);
 
-        (new Delete($model))->handle(999);
+        (new Delete($model))->handle(DictRequest::fromArray(['id' => 999]));
     }
 
     public function testDeleteZeroId(): void
@@ -154,7 +154,7 @@ class DictTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionMessage('字典ID不能为空');
 
-        (new Delete($model))->handle(0);
+        (new Delete($model))->handle(DictRequest::fromArray(['id' => 0]));
     }
 
     public function testGetInfoNotFound(): void
@@ -166,7 +166,7 @@ class DictTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionCode(404);
 
-        (new GetInfo($model))->handle(999);
+        (new GetInfo($model))->handle(DictRequest::fromArray(['id' => 999]));
     }
 
     public function testGetInfoZeroId(): void
@@ -178,6 +178,6 @@ class DictTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionMessage('字典ID不能为空');
 
-        (new GetInfo($model))->handle(0);
+        (new GetInfo($model))->handle(DictRequest::fromArray(['id' => 0]));
     }
 }

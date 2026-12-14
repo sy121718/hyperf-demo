@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace App\Service\Ops\Session;
 
 use App\Common\CacheKeys;
+use App\Dto\Session\SessionRequest;
 use App\Model\Admin\SysAdminSessionsModel;
 use Psr\SimpleCache\CacheInterface;
 
@@ -24,8 +25,9 @@ class Kickout
     ) {
     }
 
-    public function handle(int $id): bool
+    public function handle(SessionRequest $request): bool
     {
+        $id = (int) $request->id;
         $session = $this->sessionModel->findOrNotFound($id, '会话');
 
         if ($session->status !== 1) {
