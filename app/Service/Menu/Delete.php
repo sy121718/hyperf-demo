@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace App\Service\Menu;
 
 use App\Common\CacheKeys;
+use App\Common\Utils\Model\DescendantCollector;
 use App\Dto\Menu\MenuRequest;
 use App\Model\Rbac\SysMenuModel;
 use Hyperf\DbConnection\Db;
@@ -28,11 +29,11 @@ class Delete
     public function handle(MenuRequest $request): bool
     {
         $id = (int) $request->id;
-        $menu = $this->menuModel->findOrNotFound($id, '菜单');
+        $this->menuModel->findOrNotFound($id, '菜单');
 
         Db::beginTransaction();
         try {
-            $childIds = $this->getMenuAndChildrenIds($id);
+            $childIds = DescendantCollector::withSelf($this->menuModel, $id);
 
             $this->menuModel->whereIn('id', $childIds)->delete();
 
@@ -44,15 +45,5 @@ class Delete
             Db::rollBack();
             throw $e;
         }
-    }
-
-    private function getMenuAndChildrenIds(int $menuId): array
-    {
-        $ids = [$menuId];
-        $children = $this->menuModel->where('parent_id', $menuId)->pluck('id')->toArray();
-        foreach ($children as $childId) {
-            $ids = array_merge($ids, $this->getMenuAndChildrenIds($childId));
-        }
-        return $ids;
     }
 }

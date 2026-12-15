@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace App\Service\Permission;
 
 use App\Common\CacheKeys;
+use App\Common\Utils\Model\DescendantCollector;
 use App\Dto\Permission\PermissionRequest;
 use App\Model\Rbac\SysPermissionDictModel;
 use Hyperf\DbConnection\Db;
@@ -46,7 +47,7 @@ class BatchDelete
                     continue;
                 }
 
-                $permIds = $this->getPermissionAndChildrenIds($id);
+                $permIds = DescendantCollector::withSelf($this->permissionModel, (int) $id);
                 $allDeletedIds = array_merge($allDeletedIds, $permIds);
 
                 $deletedCount += $this->permissionModel->whereIn('id', $permIds)->delete();
@@ -59,15 +60,5 @@ class BatchDelete
             Db::rollBack();
             throw $e;
         }
-    }
-
-    private function getPermissionAndChildrenIds(int $permissionId): array
-    {
-        $ids = [$permissionId];
-        $children = $this->permissionModel->where('parent_id', $permissionId)->pluck('id')->toArray();
-        foreach ($children as $childId) {
-            $ids = array_merge($ids, $this->getPermissionAndChildrenIds($childId));
-        }
-        return $ids;
     }
 }

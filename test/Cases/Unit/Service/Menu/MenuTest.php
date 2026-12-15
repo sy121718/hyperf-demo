@@ -211,10 +211,10 @@ class MenuTest extends TestCase
         $model->shouldReceive('findOrNotFound')->with(1, '菜单')->andReturn(
             Mockery::mock(SysMenuModel::class)->makePartial()
         );
-        $model->shouldReceive('where')->with('parent_id', 1)->andReturnSelf();
-        $model->shouldReceive('pluck')->with('id')->andReturn(
-            Mockery::mock()->shouldReceive('toArray')->andReturn([])->getMock()
-        );
+        // 子孙收集走单次全表查询（DescendantCollector），表里只有根节点
+        $query = Mockery::mock();
+        $query->shouldReceive('get')->with(['id', 'parent_id'])->andReturn([self::menuRow(1, 0)]);
+        $model->shouldReceive('newQuery')->andReturn($query);
         $model->shouldReceive('whereIn')->with('id', [1])->once()->andReturnSelf();
         $model->shouldReceive('delete')->once()->andReturn(1);
 
@@ -223,26 +223,19 @@ class MenuTest extends TestCase
 
     public function testDeleteIncludesChildren(): void
     {
-        // 删除父菜单时子菜单要一起删；递归按 parent_id 逐层展开
+        // 删除父菜单时子菜单要一起删；子孙收集一次查全表后在内存展开
         $model = Mockery::mock(SysMenuModel::class);
         $model->shouldReceive('findOrNotFound')->andReturn(
             Mockery::mock(SysMenuModel::class)->makePartial()
         );
 
-        $children = [
-            1 => [2, 3],
-            2 => [],
-            3 => [],
-        ];
-        $model->shouldReceive('where')->with('parent_id', Mockery::any())->andReturnSelf();
-        $model->shouldReceive('pluck')->with('id')->andReturnUsing(
-            static function () use (&$children) {
-                $ids = array_shift($children);
-                return Mockery::mock()
-                    ->shouldReceive('toArray')->andReturn($ids)
-                    ->getMock();
-            }
-        );
+        $query = Mockery::mock();
+        $query->shouldReceive('get')->with(['id', 'parent_id'])->andReturn([
+            self::menuRow(1, 0),
+            self::menuRow(2, 1),
+            self::menuRow(3, 1),
+        ]);
+        $model->shouldReceive('newQuery')->andReturn($query);
         $model->shouldReceive('whereIn')->with('id', [1, 2, 3])->once()->andReturnSelf();
         $model->shouldReceive('delete')->once()->andReturn(3);
 
@@ -316,5 +309,16 @@ class MenuTest extends TestCase
         );
 
         $this->assertSame($rows, $result);
+    }
+
+    /**
+     * 构造一行菜单树数据（id / parent_id），供 DescendantCollector 的 mock 查询返回.
+     */
+    private static function menuRow(int $id, int $parentId): stdClass
+    {
+        $row = new stdClass();
+        $row->id = $id;
+        $row->parent_id = $parentId;
+        return $row;
     }
 }

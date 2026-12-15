@@ -165,7 +165,10 @@ class PermissionTest extends TestCase
 
         $model = Mockery::mock(SysPermissionDictModel::class);
         $model->shouldReceive('findOrNotFound')->with(5, '权限')->andReturn($perm);
-        $model->shouldReceive('where->pluck->toArray')->andReturn([]);
+        // 子孙收集走单次全表查询（DescendantCollector），表里只有根节点
+        $query = Mockery::mock();
+        $query->shouldReceive('get')->with(['id', 'parent_id'])->andReturn([self::permRow(5, 0)]);
+        $model->shouldReceive('newQuery')->andReturn($query);
         $model->shouldReceive('whereIn->delete')->andReturn(1);
 
         $this->assertTrue((new Delete($model))->handle(PermissionRequest::fromArray(['id' => 5])));
@@ -323,5 +326,16 @@ class PermissionTest extends TestCase
         $this->assertSame(2, $result['updated_count']);
         $this->assertSame(['perm_name' => '探针A改'], $updated[217]);
         $this->assertSame(['perm_name' => '探针B改'], $updated[218]);
+    }
+
+    /**
+     * 构造一行权限字典数据（id / parent_id），供 DescendantCollector 的 mock 查询返回.
+     */
+    private static function permRow(int $id, int $parentId): stdClass
+    {
+        $row = new stdClass();
+        $row->id = $id;
+        $row->parent_id = $parentId;
+        return $row;
     }
 }
