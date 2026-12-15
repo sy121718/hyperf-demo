@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Service\Admin\Manage;
 
+use App\Common\CacheKeys;
 use App\Dto\Admin\AdminRequest;
 use App\Model\Admin\SysAdminModel;
 use App\Service\Role\AssignRoles;
@@ -70,6 +71,11 @@ class Update
                 && $this->assignRolesAction->handle($id, $request->role_ids);
 
             Db::commit();
+
+            // 角色重分配（经 AssignRoles）与 is_admin 升降级都会改变该管理员的
+            // 权限码集合与菜单归属；AssignRoles 自身不清缓存，统一在这里提交后失效。
+            // 只改密码/邮箱等字段时多清一次无害（缓存重建即得相同结果）
+            CacheKeys::flushPermissionRelated();
 
             return $admin->fresh()->toArray();
         } catch (Throwable $e) {

@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Service\Role;
 
+use App\Common\CacheKeys;
 use App\Dto\Role\RoleRequest;
 use App\Model\Rbac\SysRoleModel;
 
@@ -36,6 +37,10 @@ class Create
         $dbData['permission_codes'] = $request->permission_codes ?: [];
 
         $role = $this->roleModel->create($dbData);
+
+        // 新角色尚未分配给任何管理员，只有角色下拉/全量列表受影响；
+        // 权限码与用户菜单不变，无需清 PERM_CODES / MENU_USER
+        CacheKeys::flush(CacheKeys::ROLE_OPTIONS, CacheKeys::ROLE_ALL);
 
         return $role->toArray();
     }

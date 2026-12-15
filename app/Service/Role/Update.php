@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Service\Role;
 
+use App\Common\CacheKeys;
 use App\Dto\Role\RoleRequest;
 use App\Model\Rbac\SysRoleModel;
 
@@ -39,6 +40,10 @@ class Update
         }
 
         $role->update($updateData);
+
+        // permission_codes 可能变更：持有该角色的管理员其权限码集合与菜单
+        // 过滤结果都会变，连同角色下拉/全量一起失效（收敛到统一矩阵）
+        CacheKeys::flushPermissionRelated();
 
         return $role->fresh()->toArray();
     }

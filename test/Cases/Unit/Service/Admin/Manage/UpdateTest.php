@@ -12,15 +12,18 @@ declare(strict_types=1);
 
 namespace HyperfTest\Cases\Unit\Service\Admin\Manage;
 
+use App\Common\CacheKeys;
 use App\Dto\Admin\AdminRequest;
 use App\Exception\BusinessException;
 use App\Model\Admin\SysAdminModel;
 use App\Service\Admin\Manage\Update;
 use App\Service\Role\AssignRoles;
 use Hyperf\Context\Context;
+use Hyperf\Redis\Redis;
 use HyperfTest\Cases\TestCase;
 use Mockery;
 use Mockery\MockInterface;
+use Psr\SimpleCache\CacheInterface;
 
 /**
  * @internal
@@ -127,6 +130,47 @@ class UpdateTest extends TestCase
         (new Update($model, $assign))->handle($this->dto(['role_ids' => [3, 4]]));
 
         $this->assertTrue($assignCalled);
+    }
+
+    /**
+     * 改角色/升降级后提交即失效权限相关缓存：精确 key 走 deleteMultiple，
+     * 前缀 key（PERM_CODES/MENU_USER）走 SCAN.
+     */
+    public function testUpdateFlushesPermissionRelatedCaches(): void
+    {
+        $capturedKeys = null;
+        $cache = Mockery::mock(CacheInterface::class);
+        $cache->shouldReceive('deleteMultiple')->once()->andReturnUsing(
+            static function (array $keys) use (&$capturedKeys): bool {
+                $capturedKeys = $keys;
+                return true;
+            }
+        );
+        $this->instance(CacheInterface::class, $cache);
+
+        $scanCount = 0;
+        $redis = Mockery::mock(Redis::class);
+        $redis->shouldReceive('scan')->andReturnUsing(
+            static function () use (&$scanCount) {
+                ++$scanCount;
+                return false;
+            }
+        );
+        $this->instance(Redis::class, $redis);
+
+        $admin = $this->fakeAdmin();
+        $model = Mockery::mock(SysAdminModel::class);
+        $model->shouldReceive('findOrNotFound')->with(2, '管理员')->andReturn($admin);
+        $model->shouldReceive('isFieldUnique')->andReturn(true);
+
+        // 走角色重分配路径（role_ids 非空），提交后应清缓存
+        $this->buildAction($model)->handle($this->dto(['role_ids' => [3, 4]]));
+
+        $expected = [CacheKeys::ROLE_OPTIONS, CacheKeys::ROLE_ALL, CacheKeys::MENU_SUPER];
+        sort($capturedKeys);
+        sort($expected);
+        $this->assertSame($expected, $capturedKeys);
+        $this->assertSame(2, $scanCount);
     }
 
     // ==================== 更新失败 ====================

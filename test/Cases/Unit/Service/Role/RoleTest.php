@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace HyperfTest\Cases\Unit\Service\Role;
 
+use App\Common\CacheKeys;
 use App\Dto\Role\RoleRequest;
 use App\Exception\BusinessException;
 use App\Model\Admin\SysAdminModel;
@@ -28,8 +29,10 @@ use App\Service\Role\GetInfo;
 use App\Service\Role\RemoveRoleFromAdmin;
 use App\Service\Role\Update;
 use Hyperf\Context\Context;
+use Hyperf\Redis\Redis;
 use HyperfTest\Cases\TestCase;
 use Mockery;
+use Psr\SimpleCache\CacheInterface;
 use stdClass;
 
 /**
@@ -113,6 +116,38 @@ class RoleTest extends TestCase
         $this->assertArrayNotHasKey('sort_order', $capturedData);
     }
 
+    /**
+     * 新建角色后失效角色下拉与全量列表；新角色未分配，不动 PERM_CODES/MENU_USER.
+     */
+    public function testCreateFlushesRoleListCaches(): void
+    {
+        $capturedKeys = null;
+        $cache = Mockery::mock(CacheInterface::class);
+        $cache->shouldReceive('deleteMultiple')->once()->andReturnUsing(
+            static function (array $keys) use (&$capturedKeys): bool {
+                $capturedKeys = $keys;
+                return true;
+            }
+        );
+        $this->instance(CacheInterface::class, $cache);
+
+        // 窄清只含精确 key，不应触发任何前缀 SCAN
+        $redis = Mockery::mock(Redis::class);
+        $redis->shouldNotReceive('scan');
+        $this->instance(Redis::class, $redis);
+
+        $role = Mockery::mock(stdClass::class);
+        $role->shouldReceive('toArray')->andReturn(['id' => 1]);
+
+        $model = Mockery::mock(SysRoleModel::class);
+        $model->shouldReceive('isFieldUnique')->andReturn(true);
+        $model->shouldReceive('create')->andReturn($role);
+
+        (new Create($model))->handle(RoleRequest::fromArray(['role_code' => 'ops']));
+
+        $this->assertSame([CacheKeys::ROLE_OPTIONS, CacheKeys::ROLE_ALL], $capturedKeys);
+    }
+
     // ==================== Update ====================
 
     public function testUpdateSuccess(): void
@@ -131,6 +166,50 @@ class RoleTest extends TestCase
         ]));
 
         $this->assertSame('运维组', $result['role_name']);
+    }
+
+    /**
+     * 改角色（permission_codes 可能变）后失效权限相关全集：
+     * 精确 key 走 deleteMultiple，前缀 key（PERM_CODES/MENU_USER）走 SCAN.
+     */
+    public function testUpdateFlushesPermissionRelatedCaches(): void
+    {
+        $capturedKeys = null;
+        $cache = Mockery::mock(CacheInterface::class);
+        $cache->shouldReceive('deleteMultiple')->once()->andReturnUsing(
+            static function (array $keys) use (&$capturedKeys): bool {
+                $capturedKeys = $keys;
+                return true;
+            }
+        );
+        $this->instance(CacheInterface::class, $cache);
+
+        $scanCount = 0;
+        $redis = Mockery::mock(Redis::class);
+        // 两个前缀 key（PERM_CODES/MENU_USER）各 SCAN 一次；返回 false 结束扫描
+        $redis->shouldReceive('scan')->andReturnUsing(
+            static function () use (&$scanCount) {
+                ++$scanCount;
+                return false;
+            }
+        );
+        $this->instance(Redis::class, $redis);
+
+        $role = Mockery::mock(SysRoleModel::class)->makePartial();
+        $role->shouldReceive('update')->andReturn(true);
+        $role->shouldReceive('fresh')->andReturn($role);
+        $role->shouldReceive('toArray')->andReturn(['id' => 1]);
+
+        $model = Mockery::mock(SysRoleModel::class);
+        $model->shouldReceive('findOrNotFound')->with(1, '角色')->andReturn($role);
+
+        (new Update($model))->handle(RoleRequest::fromArray(['id' => 1, 'role_name' => 'X']));
+
+        $expected = [CacheKeys::ROLE_OPTIONS, CacheKeys::ROLE_ALL, CacheKeys::MENU_SUPER];
+        sort($capturedKeys);
+        sort($expected);
+        $this->assertSame($expected, $capturedKeys);
+        $this->assertSame(2, $scanCount);
     }
 
     public function testUpdateNotFound(): void
