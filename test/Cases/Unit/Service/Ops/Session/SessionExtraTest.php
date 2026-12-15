@@ -160,22 +160,27 @@ class SessionExtraTest extends TestCase
     // ==================== BatchKickout ====================
 
     /**
-     * 只处理启用中的会话；已是下线状态的跳过，不重复写库、不重复删缓存.
+     * 活跃会话由查询条件直接过滤；一条 UPDATE 批量踢下线，缓存一次性批删.
      */
     public function testBatchKickoutOnlyTouchesActiveSessions(): void
     {
-        $active = $this->makeSession(status: 1, token: 'tok-a', expectSave: true);
-        $inactive = $this->makeSession(status: 0, token: 'tok-b', expectSave: false);
+        $active = $this->makeSession(1, 1, 'tok-a');
 
-        $builder = Mockery::mock(Builder::class);
-        $builder->shouldReceive('get')->andReturn(new BaseCollection([$active, $inactive]));
+        $getBuilder = Mockery::mock(Builder::class);
+        $getBuilder->shouldReceive('where')->with('status', 1)->andReturnSelf();
+        $getBuilder->shouldReceive('get')->andReturn(new BaseCollection([$active]));
+
+        $updateBuilder = Mockery::mock(Builder::class);
+        $updateBuilder->shouldReceive('where')->with('status', 1)->andReturnSelf();
+        $updateBuilder->shouldReceive('update')->once()->with(['status' => 0])->andReturn(1);
 
         $model = Mockery::mock(SysAdminSessionsModel::class);
-        $model->shouldReceive('whereIn')->with('id', [1, 2])->andReturn($builder);
+        $model->shouldReceive('whereIn')->with('id', [1, 2])->andReturn($getBuilder);
+        $model->shouldReceive('whereIn')->with('id', [1])->andReturn($updateBuilder);
 
         $cache = Mockery::mock(CacheInterface::class);
-        // 只有启用中的那条会话需要清缓存
-        $cache->shouldReceive('delete')->once()->with(CacheKeys::authSession('tok-a'));
+        // 活跃会话的会话缓存一次性批删
+        $cache->shouldReceive('deleteMultiple')->once()->with([CacheKeys::authSession('tok-a')]);
 
         $count = (new BatchKickout($model, $cache))->handle(
             SessionRequest::fromArray(['ids' => [1, 2]])
@@ -186,16 +191,20 @@ class SessionExtraTest extends TestCase
 
     public function testBatchKickoutWithoutTokenStillCounts(): void
     {
-        $session = $this->makeSession(status: 1, token: null, expectSave: true);
+        $session = $this->makeSession(3, 1, null);
 
+        // 两次 whereIn 同参数：查询与批量更新共用一个 builder mock
         $builder = Mockery::mock(Builder::class);
+        $builder->shouldReceive('where')->with('status', 1)->andReturnSelf();
         $builder->shouldReceive('get')->andReturn(new BaseCollection([$session]));
+        $builder->shouldReceive('update')->once()->with(['status' => 0])->andReturn(1);
 
         $model = Mockery::mock(SysAdminSessionsModel::class);
-        $model->shouldReceive('whereIn')->andReturn($builder);
+        $model->shouldReceive('whereIn')->with('id', [3])->andReturn($builder);
 
         $cache = Mockery::mock(CacheInterface::class);
-        $cache->shouldNotReceive('delete');
+        // 无 token 的会话不产生缓存 key，不应触发批删
+        $cache->shouldNotReceive('deleteMultiple');
 
         $count = (new BatchKickout($model, $cache))->handle(
             SessionRequest::fromArray(['ids' => [3]])
@@ -206,13 +215,12 @@ class SessionExtraTest extends TestCase
 
     public function testBatchKickoutWithEmptyIds(): void
     {
-        $builder = Mockery::mock(Builder::class);
-        $builder->shouldReceive('get')->andReturn(new BaseCollection([]));
-
+        // 空 ID 直接短路，连查询都不发
         $model = Mockery::mock(SysAdminSessionsModel::class);
-        $model->shouldReceive('whereIn')->with('id', [])->andReturn($builder);
+        $model->shouldNotReceive('whereIn');
 
         $cache = Mockery::mock(CacheInterface::class);
+        $cache->shouldNotReceive('deleteMultiple');
 
         $this->assertSame(
             0,
@@ -220,17 +228,19 @@ class SessionExtraTest extends TestCase
         );
     }
 
-    private function makeSession(int $status, ?string $token, bool $expectSave): MockInterface&SysAdminSessionsModel
+    private function makeSession(int $id, int $status, ?string $token): MockInterface&SysAdminSessionsModel
     {
         /** @var MockInterface|SysAdminSessionsModel $session */
         $session = Mockery::mock(SysAdminSessionsModel::class);
         $session->shouldReceive('getAttribute')->with('status')->andReturn($status);
+        // pluck('id') 走 ArrayAccess：先 offsetExists 再 offsetGet
+        $session->shouldReceive('getAttribute')->with('id')->andReturn($id);
+        $session->shouldReceive('offsetExists')->with('id')->andReturn(true);
+        $session->shouldReceive('offsetGet')->with('id')->andReturn($id);
         // empty($session->jwt_token) 先走 __isset → offsetExists，命中后才读 getAttribute
         $session->shouldReceive('offsetExists')->with('jwt_token')->andReturn($token !== null);
         $session->shouldReceive('getAttribute')->with('jwt_token')->andReturn($token);
         $session->shouldReceive('offsetGet')->with('jwt_token')->andReturn($token);
-        $session->shouldReceive('setAttribute')->with('status', 0)->andReturnNull();
-        $session->shouldReceive('save')->times($expectSave ? 1 : 0)->andReturn(true);
 
         return $session;
     }
