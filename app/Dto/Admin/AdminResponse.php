@@ -19,48 +19,6 @@ use App\Dto\BaseResponse;
  */
 class AdminResponse extends BaseResponse
 {
-    protected static function listFields(): array
-    {
-        return [
-            'id', 'username', 'name', 'email', 'phone', 'avatar', 'status',
-            'is_admin', 'last_login_ip', 'last_login_time', 'create_time',
-        ];
-    }
-
-    protected static function detailFields(): array
-    {
-        return [
-            'id', 'username', 'admin_code', 'name', 'email', 'phone', 'avatar',
-            'status', 'is_admin', 'last_login_ip', 'last_login_location', 'last_login_isp',
-            'last_login_time', 'locked_until_time', 'create_time', 'update_time', 'roles',
-        ];
-    }
-
-    protected static function savedFields(): array
-    {
-        return ['id', 'username', 'admin_code'];
-    }
-
-    /**
-     * 全字段（除 password）：登录回执、个人中心、详情共用的底座.
-     *
-     * 与 detailFields 的区别：这里不裁剪业务展示字段，因为这三个出口
-     * 的既有消费方（前端登录态、个人中心页）依赖完整列集合。
-     *
-     * @return array<int, string>
-     */
-    protected static function fullFields(): array
-    {
-        return [
-            'id', 'username', 'admin_code', 'name', 'avatar', 'email', 'phone',
-            'status', 'is_admin', 'login_failure_count', 'locked_until_time', 'metadata',
-            'last_failure_time', 'register_ip', 'register_location',
-            'last_login_ip', 'last_login_location', 'last_login_isp', 'last_login_time',
-            'create_by', 'create_time', 'update_by', 'update_time', 'deleted_time',
-            'remark', 'super_slot',
-        ];
-    }
-
     /**
      * 登录回执里的管理员信息：全字段（除 password）.
      */
@@ -136,5 +94,47 @@ class AdminResponse extends BaseResponse
     public static function roleRevoked(array $result): array
     {
         return static::pick($result, ['admin_id', 'removed_role_ids']);
+    }
+
+    protected static function listFields(): array
+    {
+        return [
+            'id', 'username', 'name', 'email', 'phone', 'avatar', 'status',
+            'is_admin', 'last_login_ip', 'last_login_time', 'create_time',
+        ];
+    }
+
+    protected static function detailFields(): array
+    {
+        return [
+            'id', 'username', 'admin_code', 'name', 'email', 'phone', 'avatar',
+            'status', 'is_admin', 'last_login_ip', 'last_login_location', 'last_login_isp',
+            'last_login_time', 'locked_until_time', 'create_time', 'update_time', 'roles',
+        ];
+    }
+
+    protected static function savedFields(): array
+    {
+        return ['id', 'username', 'admin_code'];
+    }
+
+    /**
+     * 全字段（除 password）：登录回执、个人中心、详情共用的底座.
+     *
+     * 与 detailFields 的区别：这里不裁剪业务展示字段，因为这三个出口
+     * 的既有消费方（前端登录态、个人中心页）依赖完整列集合。
+     *
+     * @return array<int, string>
+     */
+    protected static function fullFields(): array
+    {
+        return [
+            'id', 'username', 'admin_code', 'name', 'avatar', 'email', 'phone',
+            'status', 'is_admin', 'login_failure_count', 'locked_until_time', 'metadata',
+            'last_failure_time', 'register_ip', 'register_location',
+            'last_login_ip', 'last_login_location', 'last_login_isp', 'last_login_time',
+            'create_by', 'create_time', 'update_by', 'update_time', 'deleted_time',
+            'remark', 'super_slot',
+        ];
     }
 }

@@ -19,28 +19,6 @@ use App\Dto\BaseResponse;
  */
 class PermissionResponse extends BaseResponse
 {
-    protected static function listFields(): array
-    {
-        return [
-            'id', 'perm_name', 'perm_code', 'parent_id', 'api_path',
-            'http_method', 'is_public', 'route_priority', 'status', 'children',
-        ];
-    }
-
-    protected static function detailFields(): array
-    {
-        return [
-            'id', 'perm_name', 'perm_code', 'parent_id', 'api_path', 'http_method',
-            'controller_method', 'is_public', 'rate_limit', 'route_priority',
-            'remark', 'status', 'create_time', 'update_time',
-        ];
-    }
-
-    protected static function savedFields(): array
-    {
-        return ['id', 'perm_code', 'perm_name'];
-    }
-
     /**
      * 权限选项：[{ id, perm_name, perm_code, parent_id }].
      *
@@ -75,5 +53,27 @@ class PermissionResponse extends BaseResponse
     public static function batchUpdated(array $result): array
     {
         return static::pick($result, ['updated_count']);
+    }
+
+    protected static function listFields(): array
+    {
+        return [
+            'id', 'perm_name', 'perm_code', 'parent_id', 'api_path',
+            'http_method', 'is_public', 'route_priority', 'status', 'children',
+        ];
+    }
+
+    protected static function detailFields(): array
+    {
+        return [
+            'id', 'perm_name', 'perm_code', 'parent_id', 'api_path', 'http_method',
+            'controller_method', 'is_public', 'rate_limit', 'route_priority',
+            'remark', 'status', 'create_time', 'update_time',
+        ];
+    }
+
+    protected static function savedFields(): array
+    {
+        return ['id', 'perm_code', 'perm_name'];
     }
 }

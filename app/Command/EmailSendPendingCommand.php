@@ -65,6 +65,7 @@ class EmailSendPendingCommand
      * 覆盖 trait 实现：PHP 8.5 弃用 null 作数组下标，
      * 父 trait 的 isset($verbosityMap[$level]) 在 $level 为 null 时触发弃用告警，
      * 会被全局错误处理器升级成异常导致命令中断。
+     * @param null|mixed $level
      */
     protected function parseVerbosity($level = null): int
     {

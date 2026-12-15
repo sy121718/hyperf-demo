@@ -19,28 +19,6 @@ use App\Dto\BaseResponse;
  */
 class NoticeResponse extends BaseResponse
 {
-    protected static function listFields(): array
-    {
-        return [
-            'id', 'title', 'notice_type', 'is_top', 'is_popup', 'status',
-            'publish_time', 'expire_time', 'read_count', 'is_read', 'create_time',
-        ];
-    }
-
-    protected static function detailFields(): array
-    {
-        return [
-            'id', 'title', 'content', 'notice_type', 'is_top', 'is_popup',
-            'status', 'publish_time', 'expire_time', 'read_count',
-            'create_time', 'update_time',
-        ];
-    }
-
-    protected static function savedFields(): array
-    {
-        return ['id', 'title'];
-    }
-
     /**
      * 创建回执：{ id }。Create Action 只返回主键，不是行记录.
      */
@@ -63,5 +41,27 @@ class NoticeResponse extends BaseResponse
     public static function statistics(array $result): array
     {
         return static::pick($result, ['type_stats', 'status_stats', 'total_read_count', 'date_range']);
+    }
+
+    protected static function listFields(): array
+    {
+        return [
+            'id', 'title', 'notice_type', 'is_top', 'is_popup', 'status',
+            'publish_time', 'expire_time', 'read_count', 'is_read', 'create_time',
+        ];
+    }
+
+    protected static function detailFields(): array
+    {
+        return [
+            'id', 'title', 'content', 'notice_type', 'is_top', 'is_popup',
+            'status', 'publish_time', 'expire_time', 'read_count',
+            'create_time', 'update_time',
+        ];
+    }
+
+    protected static function savedFields(): array
+    {
+        return ['id', 'title'];
     }
 }

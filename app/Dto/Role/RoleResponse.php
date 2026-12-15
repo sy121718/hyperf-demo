@@ -19,24 +19,6 @@ use App\Dto\BaseResponse;
  */
 class RoleResponse extends BaseResponse
 {
-    protected static function listFields(): array
-    {
-        return ['id', 'role_code', 'role_name', 'status', 'sort_order', 'remark', 'create_time'];
-    }
-
-    protected static function detailFields(): array
-    {
-        return [
-            'id', 'role_code', 'role_name', 'role_type', 'sort_order',
-            'status', 'remark', 'permission_codes', 'create_time', 'update_time',
-        ];
-    }
-
-    protected static function savedFields(): array
-    {
-        return ['id', 'role_code', 'role_name'];
-    }
-
     /**
      * 下拉全量角色：[{ id, role_name, role_code, remark, status }].
      *
@@ -91,5 +73,23 @@ class RoleResponse extends BaseResponse
     public static function batchDeleted(mixed $result): array
     {
         return ['deleted' => $result];
+    }
+
+    protected static function listFields(): array
+    {
+        return ['id', 'role_code', 'role_name', 'status', 'sort_order', 'remark', 'create_time'];
+    }
+
+    protected static function detailFields(): array
+    {
+        return [
+            'id', 'role_code', 'role_name', 'role_type', 'sort_order',
+            'status', 'remark', 'permission_codes', 'create_time', 'update_time',
+        ];
+    }
+
+    protected static function savedFields(): array
+    {
+        return ['id', 'role_code', 'role_name'];
     }
 }

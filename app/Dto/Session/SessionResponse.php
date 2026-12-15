@@ -21,6 +21,14 @@ use App\Dto\BaseResponse;
  */
 class SessionResponse extends BaseResponse
 {
+    /**
+     * 操作计数回执：{ count }.
+     */
+    public static function count(int $count): array
+    {
+        return ['count' => $count];
+    }
+
     protected static function listFields(): array
     {
         return [
@@ -38,13 +46,5 @@ class SessionResponse extends BaseResponse
             'id', 'admin_id', 'device_type', 'device_info', 'login_ip', 'location',
             'isp', 'user_agent', 'login_time', 'last_active_time', 'expires_time', 'status',
         ];
-    }
-
-    /**
-     * 操作计数回执：{ count }.
-     */
-    public static function count(int $count): array
-    {
-        return ['count' => $count];
     }
 }

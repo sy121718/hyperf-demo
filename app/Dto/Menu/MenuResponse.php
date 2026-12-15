@@ -33,6 +33,14 @@ class MenuResponse extends BaseResponse
         );
     }
 
+    /**
+     * 批量删除回执：{ deleted }.
+     */
+    public static function batchDeleted(mixed $result): array
+    {
+        return ['deleted' => $result];
+    }
+
     protected static function listFields(): array
     {
         return [
@@ -55,14 +63,6 @@ class MenuResponse extends BaseResponse
     protected static function savedFields(): array
     {
         return ['id', 'menu_code', 'menu_name'];
-    }
-
-    /**
-     * 批量删除回执：{ deleted }.
-     */
-    public static function batchDeleted(mixed $result): array
-    {
-        return ['deleted' => $result];
     }
 
     /**

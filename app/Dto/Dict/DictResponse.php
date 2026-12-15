@@ -21,6 +21,18 @@ use App\Dto\BaseResponse;
  */
 class DictResponse extends BaseResponse
 {
+    /**
+     * 字典项列表：[{ id, item_label, item_value, sort_order }].
+     *
+     * @param array<int, mixed> $rows
+     */
+    public static function items(array $rows): array
+    {
+        $fields = ['id', 'item_label', 'item_value', 'sort_order'];
+
+        return array_map(static fn ($row) => static::pick(static::normalize($row), $fields), $rows);
+    }
+
     protected static function listFields(): array
     {
         return ['id', 'dict_name', 'dict_code', 'dict_type', 'status', 'create_time', 'items'];
@@ -36,17 +48,5 @@ class DictResponse extends BaseResponse
     protected static function savedFields(): array
     {
         return ['id', 'dict_code', 'dict_name'];
-    }
-
-    /**
-     * 字典项列表：[{ id, item_label, item_value, sort_order }].
-     *
-     * @param array<int, mixed> $rows
-     */
-    public static function items(array $rows): array
-    {
-        $fields = ['id', 'item_label', 'item_value', 'sort_order'];
-
-        return array_map(static fn ($row) => static::pick(static::normalize($row), $fields), $rows);
     }
 }

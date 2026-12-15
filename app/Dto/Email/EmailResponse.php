@@ -21,6 +21,14 @@ use App\Dto\BaseResponse;
  */
 class EmailResponse extends BaseResponse
 {
+    /**
+     * 发送回执：{ record_id, recipient_count }.
+     */
+    public static function send(array $result): array
+    {
+        return static::pick($result, ['record_id', 'recipient_count']);
+    }
+
     protected static function listFields(): array
     {
         return [
@@ -45,13 +53,5 @@ class EmailResponse extends BaseResponse
     protected static function savedFields(): array
     {
         return ['id', 'template_code', 'template_name', 'status'];
-    }
-
-    /**
-     * 发送回执：{ record_id, recipient_count }.
-     */
-    public static function send(array $result): array
-    {
-        return static::pick($result, ['record_id', 'recipient_count']);
     }
 }

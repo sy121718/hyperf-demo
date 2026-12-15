@@ -12,8 +12,8 @@ declare(strict_types=1);
 
 namespace App\Service\Email\Send;
 
-use App\Common\Enum\EmailRecordStatus;
 use App\Common\Enum\EmailRecipientStatus;
+use App\Common\Enum\EmailRecordStatus;
 use App\Dto\Email\EmailRequest;
 use App\Model\Notify\EmailSendRecipientModel;
 use App\Model\Notify\EmailSendRecordModel;

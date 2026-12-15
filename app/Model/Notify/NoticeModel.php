@@ -55,6 +55,7 @@ class NoticeModel extends BaseModel
      *
      * expire_time 为 NULL 表示不设过期时间（长期有效），不能因 NULL 被过滤掉。
      * 列表与未读数必须共用这一个口径，否则「看得到但不算未读」。
+     * @param mixed $query
      */
     public function scopePublished($query)
     {
