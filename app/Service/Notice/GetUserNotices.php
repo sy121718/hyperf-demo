@@ -45,13 +45,24 @@ class GetUserNotices
             return $paginator;
         }
 
+        $collection = $paginator->getCollection();
+        $ids = $collection->pluck('id')->all();
+        if ($ids === []) {
+            return $paginator;
+        }
+
+        // 有界查询：只取当前页通知的已读记录，避免把用户的全部已读历史拉出来
         $readNoticeIds = $this->readModel
             ->where('user_id', $userId)
+            ->whereIn('notice_id', $ids)
             ->pluck('notice_id')
             ->toArray();
 
-        $paginator->getCollection()->transform(function ($item) use ($readNoticeIds) {
-            $item->is_read = in_array($item->id, $readNoticeIds) ? 1 : 0;
+        // 翻成哈希做 O(1) 查找，避免逐项 in_array 线性扫描（列表页 N×M 放大）
+        $readMap = array_flip(array_map('intval', $readNoticeIds));
+
+        $collection->transform(function ($item) use ($readMap) {
+            $item->is_read = isset($readMap[(int) $item->id]) ? 1 : 0;
             return $item;
         });
 

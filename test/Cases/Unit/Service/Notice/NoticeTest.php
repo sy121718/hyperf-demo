@@ -18,6 +18,7 @@ use App\Model\Notify\NoticeModel;
 use App\Model\Notify\NoticeReadModel;
 use App\Model\Notify\NoticeTargetModel;
 use App\Service\Notice\BatchPushToUsers;
+use App\Service\Notice\GetStatistics;
 use App\Service\Notice\GetUnreadCount;
 use App\Service\Notice\GetUserNotices;
 use App\Service\Notice\MarkRead;
@@ -141,10 +142,10 @@ class NoticeTest extends TestCase
         $noticeModel->shouldReceive('where->increment')->once();
 
         $readModel = Mockery::mock(NoticeReadModel::class);
-        $readModel->shouldReceive('where->where->exists')->andReturn(false);
-        $readModel->shouldReceive('create')->once()->with(Mockery::on(
+        // 首次已读：唯一键未冲突，影响行数为 1
+        $readModel->shouldReceive('insertOrIgnore')->once()->with(Mockery::on(
             static fn (array $row) => $row['user_id'] === 1 && $row['notice_id'] === 1
-        ))->andReturn(true);
+        ))->andReturn(1);
 
         // userId 由 Action 内部从登录态取，测试通过协程上下文提供
         Context::set('auth_user', ['id' => 1, 'username' => 'tester', 'is_admin' => 0]);
@@ -156,9 +157,11 @@ class NoticeTest extends TestCase
     public function testMarkReadAlreadyRead(): void
     {
         $noticeModel = Mockery::mock(NoticeModel::class);
+        // 已读过：唯一键冲突被忽略，影响行数为 0，不应再 increment
+        $noticeModel->shouldNotReceive('where');
 
         $readModel = Mockery::mock(NoticeReadModel::class);
-        $readModel->shouldReceive('where->where->exists')->andReturn(true);
+        $readModel->shouldReceive('insertOrIgnore')->once()->andReturn(0);
 
         // userId 由 Action 内部从登录态取，测试通过协程上下文提供
         Context::set('auth_user', ['id' => 1, 'username' => 'tester', 'is_admin' => 0]);
@@ -190,10 +193,9 @@ class NoticeTest extends TestCase
         $noticeModel->shouldReceive('where->increment')->once();
 
         $readModel = Mockery::mock(NoticeReadModel::class);
-        $readModel->shouldReceive('where->where->exists')->andReturn(false);
-        $readModel->shouldReceive('create')->once()->with(Mockery::on(
+        $readModel->shouldReceive('insertOrIgnore')->once()->with(Mockery::on(
             static fn (array $row) => $row['user_id'] === 7
-        ))->andReturn(true);
+        ))->andReturn(1);
 
         // 请求体 user_id=999 被忽略，以登录态 id=7 为准
         Context::set('auth_user', ['id' => 7, 'username' => 'tester', 'is_admin' => 0]);
@@ -227,6 +229,8 @@ class NoticeTest extends TestCase
 
         $readModel = Mockery::mock(NoticeReadModel::class);
         $readModel->shouldReceive('where')->once()->with('user_id', 1)->andReturnSelf();
+        // 有界查询：只取当前页通知 id 的已读记录
+        $readModel->shouldReceive('whereIn')->once()->with('notice_id', [1, 2])->andReturnSelf();
         $readModel->shouldReceive('pluck')->once()->with('notice_id')
             ->andReturn(new Collection([2]));
 
@@ -263,6 +267,64 @@ class NoticeTest extends TestCase
         $result = $action->handle(NoticeRequest::fromArray([]));
 
         $this->assertSame($paginator, $result);
+    }
+
+    // ==================== GetStatistics 日期边界 ====================
+
+    /**
+     * create_time 为 DATETIME(3)：统计区间上界须补到当天 .999，
+     * 否则 '<= 23:59:59' 丢掉毫秒段，漏掉末日 23:59:59.001~.999 的记录.
+     */
+    public function testGetStatisticsDateRangeCoversMilliseconds(): void
+    {
+        $recorder = new class {
+            /** @var array<int, array{0: string, 1: array{0: string, 1: string}}> */
+            public array $betweenArgs = [];
+
+            public function record(string $column, array $values): static
+            {
+                $this->betweenArgs[] = [$column, $values];
+                return $this;
+            }
+
+            public function select(mixed ...$columns): static
+            {
+                return $this;
+            }
+
+            public function groupBy(mixed ...$columns): static
+            {
+                return $this;
+            }
+
+            public function get(): Collection
+            {
+                return new Collection();
+            }
+
+            public function sum(string $column): int
+            {
+                return 0;
+            }
+        };
+
+        // 在 mock 层记录区间参数：andReturn 只返回对象、不会调用 recorder 同名方法
+        $noticeModel = Mockery::mock(NoticeModel::class);
+        $noticeModel->shouldReceive('whereBetween')->andReturnUsing(
+            fn (string $column, array $values) => $recorder->record($column, $values)
+        );
+
+        (new GetStatistics($noticeModel))->handle(NoticeRequest::fromArray([
+            'start_date' => '2026-12-01',
+            'end_date' => '2026-12-15',
+        ]));
+
+        // 三个并发查询的区间上界都应收口到 .999
+        $this->assertCount(3, $recorder->betweenArgs);
+        foreach ($recorder->betweenArgs as [$column, $values]) {
+            $this->assertSame('2026-12-01 00:00:00.000', $values[0]);
+            $this->assertSame('2026-12-15 23:59:59.999', $values[1]);
+        }
     }
 
     // ==================== GetUnreadCount ====================

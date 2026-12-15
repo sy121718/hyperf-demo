@@ -30,8 +30,10 @@ class GetStatistics
         $startDate = $request->start_date ?? date('Y-m-d', strtotime('-30 days'));
         $endDate = $request->end_date ?? date('Y-m-d');
 
-        $startTime = $startDate . ' 00:00:00';
-        $endTime = $endDate . ' 23:59:59';
+        // create_time 为 DATETIME(3)：上界用 .999 收口，否则会漏掉
+        // 当天 23:59:59.001~.999 创建的记录（'23:59:59' 比较时丢失毫秒段）
+        $startTime = $startDate . ' 00:00:00.000';
+        $endTime = $endDate . ' 23:59:59.999';
 
         [$typeStats, $statusStats, $totalReadCount] = parallel([
             fn () => $this->noticeModel

@@ -18,6 +18,7 @@ use App\Exception\BusinessException;
 use App\Model\System\IpBlacklistModel;
 use App\Service\IpBlacklist\Ban;
 use App\Service\IpBlacklist\CheckIp;
+use App\Service\IpBlacklist\GetList;
 use App\Service\IpBlacklist\Unban;
 use Hyperf\Context\Context;
 use Hyperf\Database\Model\Builder;
@@ -197,5 +198,55 @@ class IpBlacklistTest extends TestCase
         $result = (new CheckIp($model, $cache))->handle(IpBlacklistRequest::fromArray(['ip_address' => '5.6.7.8']));
 
         $this->assertNull($result);
+    }
+
+    // ==================== GetList end_date 边界 ====================
+
+    /**
+     * banned_time 为 DATETIME(3)：end_date 只给日期时须补到当天 .999，
+     * 否则 '<= 2026-12-15' 被解析成 00:00:00.000，漏掉当天封禁的记录.
+     */
+    public function testGetListEndDateCoversWholeDay(): void
+    {
+        $recorder = new class {
+            /** @var array<int, array<int, mixed>> */
+            public array $whereArgs = [];
+
+            public function where(string $field, mixed ...$args): static
+            {
+                $this->whereArgs[] = array_merge([$field], $args);
+                return $this;
+            }
+
+            public function when(mixed $condition, callable $callback): static
+            {
+                if ($condition) {
+                    $callback($this, $condition);
+                }
+                return $this;
+            }
+
+            public function orderByDesc(string $field): static
+            {
+                return $this;
+            }
+
+            public function paginate(int $pageSize, array $fields, string $pageName, int $page): mixed
+            {
+                return null;
+            }
+        };
+
+        $model = Mockery::mock(IpBlacklistModel::class);
+        $model->shouldReceive('when')->andReturnUsing(
+            fn ($condition, $callback) => $condition ? $callback($recorder, $condition) : $recorder
+        );
+
+        (new GetList($model))->handle(IpBlacklistRequest::fromArray(['end_date' => '2026-12-15']));
+
+        $this->assertContains(
+            ['banned_time', '<=', '2026-12-15 23:59:59.999'],
+            $recorder->whereArgs
+        );
     }
 }
