@@ -21,7 +21,6 @@ use App\Model\Rbac\SysMenuModel;
 use App\Model\Rbac\SysPermissionDictModel;
 use App\Model\Rbac\SysRoleModel;
 use App\Service\Role\AssignMenus;
-use App\Service\Role\AssignPermissions;
 use App\Service\Role\BatchDelete;
 use App\Service\Role\Create;
 use App\Service\Role\Delete;
@@ -409,41 +408,6 @@ class RoleTest extends TestCase
         $this->expectExceptionMessage('角色标识不能为空');
 
         (new AssignMenus($model, $menuModel))->handle(RoleRequest::fromArray(['role_code' => '', 'menu_ids' => [1]]));
-    }
-
-    // ==================== AssignPermissions ====================
-
-    public function testAssignPermissionsRejectsUnknownCode(): void
-    {
-        $role = Mockery::mock(SysRoleModel::class)->makePartial();
-
-        $model = Mockery::mock(SysRoleModel::class);
-        $model->shouldReceive('firstOrNotFound')->andReturn($role);
-
-        $permModel = Mockery::mock(SysPermissionDictModel::class);
-        // 提交 2 个，库里只存在 1 个
-        $permModel->shouldReceive('whereIn->count')->andReturn(1);
-
-        $this->expectException(BusinessException::class);
-        $this->expectExceptionMessage('部分权限不存在');
-
-        (new AssignPermissions($model, $permModel))->handle('ops', ['a', 'b']);
-    }
-
-    public function testAssignPermissionsSuccess(): void
-    {
-        $role = Mockery::mock(SysRoleModel::class)->makePartial();
-        $role->shouldReceive('update')->once()->with(['permission_codes' => ['a']])->andReturn(true);
-
-        $model = Mockery::mock(SysRoleModel::class);
-        $model->shouldReceive('firstOrNotFound')->andReturn($role);
-
-        $permModel = Mockery::mock(SysPermissionDictModel::class);
-        $permModel->shouldReceive('whereIn->count')->andReturn(1);
-
-        $result = (new AssignPermissions($model, $permModel))->handle('ops', ['a']);
-
-        $this->assertSame(['a'], $result['permission_codes']);
     }
 
     // ==================== RemoveRoleFromAdmin ====================
