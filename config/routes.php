@@ -9,6 +9,7 @@ declare(strict_types=1);
  * @contact  group@hyperf.io
  * @license  https://github.com/hyperf/hyperf/blob/master/LICENSE
  */
+use App\Middleware\IpBlacklistMiddleware;
 use App\Middleware\JwtAuthMiddleware;
 use App\Middleware\OperationLogMiddleware;
 use App\Middleware\PermissionMiddleware;
@@ -19,9 +20,10 @@ Router::get('/favicon.ico', function () {
 });
 
 // ==================== 公开路由（无需认证） ====================
+// 封禁 IP 连登录都要拦，故黑名单检查放在最前
 Router::addGroup('/api/', function () {
     Router::post('auth/login', 'App\Controller\System\AuthController@login');
-});
+}, ['middleware' => [IpBlacklistMiddleware::class]]);
 
 // ==================== 认证路由（需要 JWT） ====================
 Router::addGroup('/api/', function () {
@@ -167,4 +169,4 @@ Router::addGroup('/api/', function () {
     Router::get('log/operation', 'App\Controller\Ops\LogController@operationLog');
     Router::get('log/my-login', 'App\Controller\Ops\LogController@myLoginLog');
     Router::get('log/my-operation', 'App\Controller\Ops\LogController@myOperationLog');
-}, ['middleware' => [JwtAuthMiddleware::class, PermissionMiddleware::class, OperationLogMiddleware::class]]);
+}, ['middleware' => [IpBlacklistMiddleware::class, JwtAuthMiddleware::class, PermissionMiddleware::class, OperationLogMiddleware::class]]);
