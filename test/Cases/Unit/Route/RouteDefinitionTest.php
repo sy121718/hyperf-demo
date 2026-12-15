@@ -14,7 +14,7 @@ namespace HyperfTest\Cases\Unit\Route;
 
 use Hyperf\HttpServer\Router\DispatcherFactory;
 use Hyperf\HttpServer\Router\Handler;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 use ReflectionClass;
 use ReflectionMethod;
 

@@ -18,7 +18,7 @@ use App\Model\Admin\SysAdminModel;
 use App\Service\Admin\Manage\Update;
 use App\Service\Role\AssignRoles;
 use Hyperf\Context\Context;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 use Mockery;
 use Mockery\MockInterface;
 
@@ -266,13 +266,22 @@ class UpdateTest extends TestCase
     public function testIsAdminUnchangedSkipsSuperAdminChecks(): void
     {
         // 不涉及超管身份变更时不该触发任何额外判断
+        $superAdminCheckRan = false;
         $admin = $this->fakeAdmin(['is_admin' => 0]);
         $model = Mockery::mock(SysAdminModel::class);
         $model->shouldReceive('findOrNotFound')->andReturn($admin);
         $model->shouldReceive('isFieldUnique')->andReturn(true);
-        $model->shouldReceive('hasOtherSuperAdmin')->never();
+        $model->shouldReceive('hasOtherSuperAdmin')->andReturnUsing(
+            function () use (&$superAdminCheckRan): bool {
+                $superAdminCheckRan = true;
+                return true;
+            }
+        )->never();
 
-        $this->buildAction($model)->handle($this->dto(['id' => 2, 'is_admin' => 0]));
+        $result = $this->buildAction($model)->handle($this->dto(['id' => 2, 'is_admin' => 0]));
+
+        $this->assertFalse($superAdminCheckRan);
+        $this->assertIsArray($result);
     }
 
     // ==================== DTO 映射 ====================

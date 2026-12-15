@@ -21,7 +21,7 @@ use App\Service\IpBlacklist\CheckIp;
 use App\Service\IpBlacklist\Unban;
 use Hyperf\Context\Context;
 use Hyperf\Database\Model\Builder;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 use Mockery;
 use Psr\SimpleCache\CacheInterface;
 use stdClass;

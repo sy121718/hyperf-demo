@@ -19,7 +19,7 @@ use App\Model\Rbac\SysRoleModel;
 use App\Service\Role\AssignRolesToAdmin;
 use Hyperf\Context\Context;
 use Hyperf\DbConnection\Db;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 
 /**
  * 分配角色必须按 role_code 写 pivot 表.

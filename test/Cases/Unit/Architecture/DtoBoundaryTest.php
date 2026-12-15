@@ -13,10 +13,16 @@ declare(strict_types=1);
 namespace HyperfTest\Cases\Unit\Architecture;
 
 use App\Dto\BaseRequestDto;
+use FilesystemIterator;
 use Hyperf\HttpServer\Router\DispatcherFactory;
 use Hyperf\HttpServer\Router\Handler;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 use ReflectionMethod;
+use ReflectionNamedType;
+use RegexIterator;
+use SplFileInfo;
 
 /**
  * DTO 边界守护测试：把「进出业务层必须走 DTO」变成机器强制的纪律。
@@ -72,13 +78,17 @@ class DtoBoundaryTest extends TestCase
             $reflection = new ReflectionMethod($class, $method);
             foreach ($reflection->getParameters() as $param) {
                 $type = $param->getType();
-                $typeName = $type instanceof \ReflectionNamedType ? $type->getName() : null;
+                $typeName = $type instanceof ReflectionNamedType ? $type->getName() : null;
                 if ($typeName !== null && is_subclass_of($typeName, BaseRequestDto::class)) {
                     continue;
                 }
                 $violations[] = sprintf(
                     '%s %s -> %s 参数 $%s 类型为 %s，应为 BaseRequestDto 子类或无参',
-                    $httpMethod, $path, $callback, $param->getName(), $typeName ?? 'mixed'
+                    $httpMethod,
+                    $path,
+                    $callback,
+                    $param->getName(),
+                    $typeName ?? 'mixed'
                 );
             }
         }
@@ -134,7 +144,9 @@ class DtoBoundaryTest extends TestCase
                 }
                 $violations[] = sprintf(
                     '%s:%d success(%s...)',
-                    $this->rel($file), $this->lineOf($src, $offset), mb_substr($first, 0, 60)
+                    $this->rel($file),
+                    $this->lineOf($src, $offset),
+                    mb_substr($first, 0, 60)
                 );
             }
         }
@@ -148,7 +160,7 @@ class DtoBoundaryTest extends TestCase
         foreach ($this->controllerSources() as [$file, $src]) {
             $aliasMap = $this->serviceAliasMap($src);
 
-            if (preg_match_all('/container\(\)->get\(\s*([A-Za-z_][\w\\\\]*)::class\s*\)/', $src, $m, PREG_OFFSET_CAPTURE)) {
+            if (preg_match_all('/container\(\)->get\(\s*([A-Za-z_][\w\\\]*)::class\s*\)/', $src, $m, PREG_OFFSET_CAPTURE)) {
                 foreach ($m[1] as $hit) {
                     $ref = (string) $hit[0];
                     $offset = (int) $hit[1];
@@ -174,13 +186,16 @@ class DtoBoundaryTest extends TestCase
                         continue;
                     }
                     $type = $params[0]->getType();
-                    $typeName = $type instanceof \ReflectionNamedType ? $type->getName() : null;
+                    $typeName = $type instanceof ReflectionNamedType ? $type->getName() : null;
                     if ($typeName !== null && is_subclass_of($typeName, BaseRequestDto::class)) {
                         continue;
                     }
                     $violations[] = sprintf(
                         '%s:%d 引用 %s，其 handle() 第一参为 %s',
-                        $this->rel($file), $this->lineOf($src, $offset), $fqcn, $typeName ?? 'mixed'
+                        $this->rel($file),
+                        $this->lineOf($src, $offset),
+                        $fqcn,
+                        $typeName ?? 'mixed'
                     );
                 }
             }
@@ -193,13 +208,13 @@ class DtoBoundaryTest extends TestCase
     {
         $violations = [];
         foreach (['app/Controller', 'app/Dto'] as $dir) {
-            $iterator = new \RecursiveIteratorIterator(
-                new \RecursiveDirectoryIterator(BASE_PATH . '/' . $dir, \FilesystemIterator::SKIP_DOTS)
+            $iterator = new RecursiveIteratorIterator(
+                new RecursiveDirectoryIterator(BASE_PATH . '/' . $dir, FilesystemIterator::SKIP_DOTS)
             );
-            foreach (new \RegexIterator($iterator, '/\.php$/') as $path) {
-                /** @var \SplFileInfo $path */
+            foreach (new RegexIterator($iterator, '/\.php$/') as $path) {
+                /** @var SplFileInfo $path */
                 $src = (string) file_get_contents($path->getPathname());
-                if (preg_match_all('/^use\s+App\\\\Model\\\\[\w\\\\]+;/m', $src, $m, PREG_OFFSET_CAPTURE)) {
+                if (preg_match_all('/^use\s+App\\\Model\\\[\w\\\]+;/m', $src, $m, PREG_OFFSET_CAPTURE)) {
                     foreach ($m[0] as $hit) {
                         $text = (string) $hit[0];
                         $offset = (int) $hit[1];
@@ -220,11 +235,11 @@ class DtoBoundaryTest extends TestCase
     private function controllerSources(): array
     {
         $result = [];
-        $iterator = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator(BASE_PATH . '/app/Controller', \FilesystemIterator::SKIP_DOTS)
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator(BASE_PATH . '/app/Controller', FilesystemIterator::SKIP_DOTS)
         );
-        foreach (new \RegexIterator($iterator, '/\.php$/') as $file) {
-            /** @var \SplFileInfo $file */
+        foreach (new RegexIterator($iterator, '/\.php$/') as $file) {
+            /** @var SplFileInfo $file */
             $src = (string) file_get_contents($file->getPathname());
             $result[] = [$file->getPathname(), $src];
         }
@@ -247,7 +262,7 @@ class DtoBoundaryTest extends TestCase
         while (($pos = strpos($src, $needle, $offset)) !== false) {
             $open = $pos + strlen($needle);
             while ($open < strlen($src) && preg_match('/\s/', $src[$open])) {
-                $open++;
+                ++$open;
             }
             if (($src[$open] ?? '') !== '(') {
                 $offset = $open;
@@ -276,7 +291,7 @@ class DtoBoundaryTest extends TestCase
         $current = '';
         $quote = null;
 
-        for ($i = $open, $len = strlen($src); $i < $len; $i++) {
+        for ($i = $open, $len = strlen($src); $i < $len; ++$i) {
             $ch = $src[$i];
 
             if ($quote !== null) {
@@ -297,14 +312,14 @@ class DtoBoundaryTest extends TestCase
                 continue;
             }
             if ($ch === '(') {
-                $depth++;
+                ++$depth;
                 if ($depth > 1) {
                     $current .= $ch;
                 }
                 continue;
             }
             if ($ch === ')') {
-                $depth--;
+                --$depth;
                 if ($depth === 0) {
                     $args[] = $current;
                     return $args;
@@ -331,7 +346,7 @@ class DtoBoundaryTest extends TestCase
     private function serviceAliasMap(string $src): array
     {
         $map = [];
-        if (preg_match_all('/^use\s+(App\\\\Service\\\\[\w\\\\]+)(?:\s+as\s+([A-Za-z_]\w*))?;/m', $src, $m)) {
+        if (preg_match_all('/^use\s+(App\\\Service\\\[\w\\\]+)(?:\s+as\s+([A-Za-z_]\w*))?;/m', $src, $m)) {
             foreach ($m[1] as $i => $fq) {
                 $short = $m[2][$i] !== '' ? $m[2][$i] : substr($fq, (int) strrpos($fq, '\\') + 1);
                 $map[$short] = $fq;

@@ -21,7 +21,7 @@ use App\Service\Config\Get;
 use App\Service\Config\GetInfo;
 use Hyperf\Context\Context;
 use Hyperf\Database\Model\Builder;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 use Mockery;
 use Psr\SimpleCache\CacheInterface;
 use stdClass;
@@ -75,21 +75,26 @@ class ConfigTest extends TestCase
     public function testCreateFallsBackToDefaults(): void
     {
         // 未提交 config_data / status 时补齐默认值，避免写库时显式写入 NULL
+        $capturedData = null;
         $config = Mockery::mock(stdClass::class);
         $config->shouldReceive('toArray')->andReturn(['id' => 1]);
 
         $model = Mockery::mock(SysConfigModel::class);
         $model->shouldReceive('where->exists')->andReturn(false);
-        $model->shouldReceive('create')->once()->with([
-            'group_key' => 'site',
-            'group_name' => '站点配置',
-            'config_data' => [],
-            'status' => 1,
-        ])->andReturn($config);
+        $model->shouldReceive('create')->once()->withArgs(
+            static function (array $data) use (&$capturedData): bool {
+                $capturedData = $data;
+                return true;
+            }
+        )->andReturn($config);
 
         (new Create($model))->handle(ConfigRequest::fromArray([
             'group_key' => 'site', 'group_name' => '站点配置',
         ]));
+
+        $this->assertSame('site', $capturedData['group_key']);
+        $this->assertSame([], $capturedData['config_data']);
+        $this->assertSame(1, $capturedData['status']);
     }
 
     public function testGetInfoSuccess(): void

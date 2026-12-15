@@ -22,7 +22,7 @@ use App\Service\Permission\Delete;
 use App\Service\Permission\GetInfo;
 use App\Service\Permission\Update;
 use Hyperf\Context\Context;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 use Mockery;
 use stdClass;
 

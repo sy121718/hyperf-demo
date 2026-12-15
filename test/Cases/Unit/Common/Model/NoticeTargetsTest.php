@@ -18,7 +18,8 @@ use App\Model\Notify\NoticeTargetModel;
 use App\Service\Notice\SetTargets;
 use Hyperf\Context\Context;
 use Hyperf\DbConnection\Db;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
+use Throwable;
 
 /**
  * SetTargets 的连库验证.
@@ -116,7 +117,7 @@ class NoticeTargetsTest extends TestCase
                 'target_ids' => [1],
             ]));
             self::fail('通知不存在时应抛业务异常');
-        } catch (\Throwable) {
+        } catch (Throwable) {
             // 预期异常
         }
 

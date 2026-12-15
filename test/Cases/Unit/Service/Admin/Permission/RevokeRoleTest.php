@@ -19,7 +19,7 @@ use App\Model\Rbac\SysRoleModel;
 use App\Service\Admin\Permission\RevokeRole;
 use Hyperf\Context\Context;
 use Hyperf\DbConnection\Db;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 
 /**
  * 回收角色必须按 role_code 操作 pivot 表，不能用自增 id.

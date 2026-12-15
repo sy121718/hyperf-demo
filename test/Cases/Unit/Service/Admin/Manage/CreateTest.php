@@ -18,7 +18,7 @@ use App\Model\Admin\SysAdminModel;
 use App\Service\Admin\Manage\Create;
 use App\Service\Role\AssignRoles;
 use Hyperf\Context\Context;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 use Mockery;
 use Mockery\MockInterface;
 use stdClass;

@@ -20,7 +20,7 @@ use App\Service\Ops\Session\CreateSession;
 use Hyperf\Context\Context;
 use Hyperf\Database\Model\Builder;
 use Hyperf\HttpServer\Contract\RequestInterface;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 use Mockery;
 use Mockery\MockInterface;
 use stdClass;

@@ -18,7 +18,7 @@ use App\Model\Rbac\SysRoleModel;
 use App\Service\Role\AssignRoles;
 use Hyperf\Context\Context;
 use Hyperf\DbConnection\Db;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 use RuntimeException;
 
 /**

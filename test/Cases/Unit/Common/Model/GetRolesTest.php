@@ -17,7 +17,7 @@ use App\Model\Admin\SysAdminModel;
 use App\Service\Admin\Permission\GetRoles;
 use Hyperf\Context\Context;
 use Hyperf\DbConnection\Db;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 
 /**
  * GetRoles 的连库验证.

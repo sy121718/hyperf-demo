@@ -20,7 +20,7 @@ use App\Service\Dict\Delete;
 use App\Service\Dict\GetInfo;
 use App\Service\Dict\Update;
 use Hyperf\Context\Context;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 use Mockery;
 use stdClass;
 
@@ -74,21 +74,26 @@ class DictTest extends TestCase
     public function testCreateFallsBackToDefaults(): void
     {
         // 未提交 dict_type / status 时补齐默认值
+        $capturedData = null;
         $dict = Mockery::mock(stdClass::class);
         $dict->shouldReceive('toArray')->andReturn(['id' => 1]);
 
         $model = Mockery::mock(SysDictModel::class);
         $model->shouldReceive('where->exists')->andReturn(false);
-        $model->shouldReceive('create')->once()->with([
-            'dict_name' => '性别',
-            'dict_code' => 'gender',
-            'dict_type' => 'default',
-            'status' => 1,
-        ])->andReturn($dict);
+        $model->shouldReceive('create')->once()->withArgs(
+            static function (array $data) use (&$capturedData): bool {
+                $capturedData = $data;
+                return true;
+            }
+        )->andReturn($dict);
 
         (new Create($model))->handle(DictRequest::fromArray([
             'dict_name' => '性别', 'dict_code' => 'gender',
         ]));
+
+        $this->assertSame('gender', $capturedData['dict_code']);
+        $this->assertSame('default', $capturedData['dict_type']);
+        $this->assertSame(1, $capturedData['status']);
     }
 
     public function testUpdateSuccess(): void

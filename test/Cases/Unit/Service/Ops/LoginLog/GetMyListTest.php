@@ -16,7 +16,7 @@ use App\Dto\Log\LogRequest;
 use App\Model\Admin\SysLoginLogModel;
 use App\Service\Ops\LoginLog\GetMyList;
 use Hyperf\Context\Context;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 use Mockery;
 
 /**

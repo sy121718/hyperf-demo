@@ -19,7 +19,7 @@ use App\Model\Rbac\SysRoleModel;
 use App\Service\Role\RemoveRoleFromAdmin;
 use Hyperf\Context\Context;
 use Hyperf\DbConnection\Db;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 
 /**
  * 移除角色必须按 role_code 操作 pivot 表.

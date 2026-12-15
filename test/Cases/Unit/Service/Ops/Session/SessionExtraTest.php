@@ -23,7 +23,7 @@ use App\Service\Ops\Session\Kickout;
 use Hyperf\Context\Context;
 use Hyperf\Database\Model\Builder;
 use Hyperf\Database\Model\Collection as BaseCollection;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 use Mockery;
 use Mockery\MockInterface;
 use Psr\SimpleCache\CacheInterface;

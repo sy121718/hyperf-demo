@@ -16,7 +16,7 @@ use App\Dto\Cache\CacheRequest;
 use App\Exception\BusinessException;
 use App\Service\Cache\ClearCache;
 use Hyperf\Context\Context;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 use Mockery;
 use Mockery\MockInterface;
 use Psr\SimpleCache\CacheInterface;

@@ -19,7 +19,7 @@ use App\Service\Admin\Profile\ChangePassword;
 use App\Service\Admin\Profile\GetProfile;
 use App\Service\Admin\Profile\UpdateProfile;
 use Hyperf\Context\Context;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 use Mockery;
 
 /**

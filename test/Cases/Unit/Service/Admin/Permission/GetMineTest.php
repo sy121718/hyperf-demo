@@ -17,7 +17,7 @@ use App\Model\Admin\SysAdminModel;
 use App\Service\Admin\Permission\GetMine;
 use Hyperf\Context\Context;
 use Hyperf\DbConnection\Db;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 use Mockery;
 use Mockery\MockInterface;
 

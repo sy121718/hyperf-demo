@@ -16,7 +16,7 @@ use App\Model\Admin\SysAdminSessionsModel;
 use App\Service\Ops\Session\CreateSession;
 use DateTimeImmutable;
 use Hyperf\Context\Context;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 use Mockery;
 use Mockery\MockInterface;
 use stdClass;

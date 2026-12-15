@@ -17,7 +17,7 @@ use App\Model\Admin\SysAdminSessionsModel;
 use App\Service\Admin\Auth\Logout;
 use Hyperf\Context\Context;
 use Hyperf\Database\Model\Builder;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 use Mockery;
 use Mockery\MockInterface;
 

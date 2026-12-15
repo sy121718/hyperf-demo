@@ -25,7 +25,7 @@ use App\Service\Admin\Manage\UnbanAdmin;
 use Hyperf\Context\Context;
 use Hyperf\Database\Model\Builder;
 use Hyperf\Database\Model\Collection;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 use Mockery;
 
 /**

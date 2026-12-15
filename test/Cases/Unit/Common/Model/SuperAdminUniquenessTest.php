@@ -15,7 +15,7 @@ namespace HyperfTest\Cases\Unit\Common\Model;
 use App\Model\Admin\SysAdminModel;
 use Hyperf\Context\Context;
 use Hyperf\DbConnection\Db;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 use RuntimeException;
 use Throwable;
 

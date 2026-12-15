@@ -17,7 +17,7 @@ use App\Model\Admin\SysAdminModel;
 use App\Model\Rbac\SysMenuModel;
 use App\Service\Admin\Manage\GetMenu;
 use Hyperf\Context\Context;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 use Mockery;
 use Mockery\MockInterface;
 use Psr\SimpleCache\CacheInterface;

@@ -14,7 +14,7 @@ namespace HyperfTest\Cases\Unit\Common\Model;
 
 use App\Model\Notify\NoticeModel;
 use Hyperf\Context\Context;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 
 /**
  * 锁定「有效公告」的口径.

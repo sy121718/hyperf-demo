@@ -21,7 +21,7 @@ use App\Service\Menu\GetInfo;
 use App\Service\Menu\GetTree;
 use App\Service\Menu\Update;
 use Hyperf\Context\Context;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 use Mockery;
 use Psr\SimpleCache\CacheInterface;
 use stdClass;

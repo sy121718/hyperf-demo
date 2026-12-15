@@ -15,7 +15,7 @@ namespace HyperfTest\Cases\Unit\Common\Model;
 use App\Exception\BusinessException;
 use App\Model\Rbac\SysRoleModel;
 use Hyperf\Context\Context;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 use Mockery;
 
 /**

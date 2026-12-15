@@ -12,8 +12,8 @@ declare(strict_types=1);
 
 namespace HyperfTest\Cases\Unit\Service\Email;
 
-use App\Common\Enum\EmailRecordStatus;
 use App\Common\Enum\EmailRecipientStatus;
+use App\Common\Enum\EmailRecordStatus;
 use App\Model\Notify\EmailSendRecipientModel;
 use App\Model\Notify\EmailSendRecordModel;
 use App\Service\Email\Send\SendPending;

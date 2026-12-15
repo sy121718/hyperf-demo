@@ -18,7 +18,7 @@ use App\Service\Dashboard\GetActivity;
 use DateTimeImmutable;
 use DateTimeZone;
 use Hyperf\Database\Model\Builder;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 use Mockery;
 use Mockery\MockInterface;
 

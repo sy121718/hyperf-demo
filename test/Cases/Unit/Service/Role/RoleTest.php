@@ -28,7 +28,7 @@ use App\Service\Role\GetInfo;
 use App\Service\Role\RemoveRoleFromAdmin;
 use App\Service\Role\Update;
 use Hyperf\Context\Context;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 use Mockery;
 use stdClass;
 
@@ -92,17 +92,25 @@ class RoleTest extends TestCase
     public function testCreateDropsNullFields(): void
     {
         // 未提交的字段不能显式写 NULL，否则会覆盖数据库默认值
+        $capturedData = null;
         $role = Mockery::mock(stdClass::class);
         $role->shouldReceive('toArray')->andReturn([]);
 
         $model = Mockery::mock(SysRoleModel::class);
         $model->shouldReceive('isFieldUnique')->andReturn(true);
-        $model->shouldReceive('create')->once()->with(Mockery::on(
-            static fn (array $data) => ! array_key_exists('remark', $data)
-                && ! array_key_exists('sort_order', $data)
-        ))->andReturn($role);
+        $model->shouldReceive('create')->once()->withArgs(
+            static function (array $data) use (&$capturedData): bool {
+                $capturedData = $data;
+                return true;
+            }
+        )->andReturn($role);
 
         (new Create($model))->handle(RoleRequest::fromArray(['role_code' => 'ops']));
+
+        $this->assertIsArray($capturedData);
+        $this->assertSame('ops', $capturedData['role_code']);
+        $this->assertArrayNotHasKey('remark', $capturedData);
+        $this->assertArrayNotHasKey('sort_order', $capturedData);
     }
 
     // ==================== Update ====================
@@ -158,6 +166,7 @@ class RoleTest extends TestCase
     public function testUpdateSkipsUniquenessWhenCodeUnchanged(): void
     {
         // 编码没变时不该去查重，否则自己会和自己冲突
+        $uniquenessChecked = false;
         $role = Mockery::mock(SysRoleModel::class)->makePartial();
         $role->role_code = 'same';
         $role->shouldReceive('update')->once()->andReturn(true);
@@ -166,12 +175,20 @@ class RoleTest extends TestCase
 
         $model = Mockery::mock(SysRoleModel::class);
         $model->shouldReceive('findOrNotFound')->andReturn($role);
-        $model->shouldReceive('isFieldUnique')->never();
+        $model->shouldReceive('isFieldUnique')->andReturnUsing(
+            function () use (&$uniquenessChecked): bool {
+                $uniquenessChecked = true;
+                return true;
+            }
+        )->never();
 
-        (new Update($model))->handle(RoleRequest::fromArray([
+        $result = (new Update($model))->handle(RoleRequest::fromArray([
             'id' => 1,
             'role_code' => 'same',
         ]));
+
+        $this->assertFalse($uniquenessChecked);
+        $this->assertSame(1, $result['id']);
     }
 
     // ==================== Delete ====================

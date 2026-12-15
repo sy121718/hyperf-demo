@@ -15,7 +15,7 @@ namespace HyperfTest\Cases\Unit\Service\Ops\OperationLog;
 use App\Dto\Log\LogRequest;
 use App\Model\Admin\SysOperationLogModel;
 use App\Service\Ops\OperationLog\GetList;
-use Hyperf\Testing\TestCase;
+use HyperfTest\Cases\TestCase;
 use Mockery;
 
 /**
