@@ -20,6 +20,9 @@ class TreeBuilder
             return [];
         }
 
+        // 根选择会把 $parentId 从 null 重赋值，顶层判定必须先取好
+        $isTopLevel = $parentId === null;
+
         if ($parentId === null) {
             $allIds = array_column($items, 'id');
             $rootParentIds = [];
@@ -43,6 +46,35 @@ class TreeBuilder
             }
         }
 
+        // 仅顶层做兜底：脏数据里的环组件（A→B→A）与真实根并存的孤儿节点
+        // 都从任何根不可达，原实现会静默丢弃。把未落位的节点平铺追加在
+        // 末尾，前端至少能看到全部数据，而不是莫名其妙少几行。
+        if ($isTopLevel) {
+            $placed = [];
+            self::collectPlacedIds($tree, $placed);
+            foreach ($items as $item) {
+                if (! in_array($item['id'] ?? null, $placed, true)) {
+                    $tree[] = $item;
+                }
+            }
+        }
+
         return $tree;
+    }
+
+    /**
+     * 递归收集已落位节点的全部 ID.
+     *
+     * @param array<int, array<string, mixed>> $nodes
+     * @param array<int, mixed> $placed
+     */
+    private static function collectPlacedIds(array $nodes, array &$placed): void
+    {
+        foreach ($nodes as $node) {
+            $placed[] = $node['id'] ?? null;
+            if (! empty($node['children'])) {
+                self::collectPlacedIds($node['children'], $placed);
+            }
+        }
     }
 }
