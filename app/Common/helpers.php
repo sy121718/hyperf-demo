@@ -12,7 +12,9 @@ declare(strict_types=1);
 use App\Exception\BusinessException;
 use Hyperf\Context\ApplicationContext;
 use Hyperf\Context\Context;
+use Hyperf\Context\RequestContext;
 use Psr\Container\ContainerInterface;
+use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * 全局业务异常抛出函数.
@@ -91,4 +93,28 @@ function container(): ContainerInterface
 function millisecond(): string
 {
     return (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d H:i:s.v');
+}
+
+/**
+ * 获取客户端真实 IP.
+ *
+ * 反向代理后 remote_addr 是代理 IP，优先取 X-Forwarded-For 首段，
+ * 与 RecordOperation 的口径保持一致。无代理场景下 XFF 可被伪造，
+ * 后台系统接受该权衡；需要更强保证时应在网关层剥离外部 XFF。
+ *
+ * @param null|ServerRequestInterface $request 显式指定请求（如异步上下文），缺省取当前协程
+ */
+function clientIp(?ServerRequestInterface $request = null): string
+{
+    $request ??= RequestContext::getOrNull();
+    if ($request === null) {
+        return '0.0.0.0';
+    }
+
+    $xff = $request->getHeaderLine('X-Forwarded-For');
+    if ($xff !== '') {
+        return trim(explode(',', $xff)[0]);
+    }
+
+    return (string) ($request->getServerParams()['remote_addr'] ?? '0.0.0.0');
 }

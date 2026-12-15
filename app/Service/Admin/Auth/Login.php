@@ -15,6 +15,8 @@ namespace App\Service\Admin\Auth;
 use App\Dto\Auth\LoginRequest;
 use App\Model\Admin\SysAdminModel;
 use App\Service\Ops\Session\CreateSession;
+use DateTimeImmutable;
+use DateTimeZone;
 use Firebase\JWT\JWT;
 use Hyperf\HttpServer\Contract\RequestInterface;
 
@@ -32,6 +34,10 @@ class Login
     /**
      * 执行管理员登录.
      *
+     * 防爆破分两层：控制器层按 IP 令牌桶限流拦快速尝试，
+     * 这里按账号累计失败次数拦慢速尝试——连续失败达到阈值后锁定一段时间，
+     * 锁定期满自动解锁并重新计数。
+     *
      * @return array{token: string, token_type: string, expires_in: int, admin_info: array}
      */
     public function handle(LoginRequest $request): array
@@ -44,8 +50,10 @@ class Login
 
         $admin = $this->adminModel->where('username', $username)->first();
         ! $admin && paramError('账号或密码错误');
+
+        $this->assertNotLocked($admin);
         $admin->status !== 1 && paramError('账号已被禁用');
-        ! password_verify($password, $admin->password) && paramError('账号或密码错误');
+        ! password_verify($password, $admin->password) && $this->registerFailure($admin);
 
         $ttl = (int) env('JWT_TTL', 7200);
         $now = time();
@@ -60,15 +68,16 @@ class Login
         $token = JWT::encode($payload, $secret, $algo);
 
         $admin->last_login_time = millisecond();
-        $admin->last_login_ip = $this->getClientIp();
+        $admin->last_login_ip = clientIp($this->request);
         $admin->login_failure_count = 0;
+        $admin->locked_until_time = null;
         $admin->save();
 
         $this->createSessionAction->handle([
             'admin_id' => $admin->id,
             'token' => $token,
             'user_agent' => $this->request->getHeaderLine('User-Agent'),
-            'ip' => $this->getClientIp(),
+            'ip' => clientIp($this->request),
         ]);
 
         $adminInfo = $admin->toArray();
@@ -82,9 +91,54 @@ class Login
         ];
     }
 
-    private function getClientIp(): string
+    /**
+     * 锁定期内拒绝登录；锁定期已满则就地解锁，重新计数.
+     *
+     * @param mixed $admin 管理员模型（不标注类型以兼容单测的 stdClass mock）
+     */
+    private function assertNotLocked(mixed $admin): void
     {
-        $serverParams = $this->request->getServerParams();
-        return $serverParams['remote_addr'] ?? '127.0.0.1';
+        $lockedUntil = $admin->locked_until_time;
+        if ($lockedUntil === null || $lockedUntil === '') {
+            return;
+        }
+
+        $lockedUntilTs = strtotime((string) $lockedUntil);
+        if ($lockedUntilTs === false) {
+            return;
+        }
+
+        if ($lockedUntilTs > time()) {
+            $minutes = (int) ceil(($lockedUntilTs - time()) / 60);
+            paramError("账号已锁定，请 {$minutes} 分钟后再试", 403);
+        }
+
+        // 锁定期已满：清掉锁定状态，本次登录按全新计数走
+        $admin->locked_until_time = null;
+        $admin->login_failure_count = 0;
+    }
+
+    /**
+     * 记录一次密码失败；达到阈值时上锁.
+     *
+     * @param mixed $admin 管理员模型（不标注类型以兼容单测的 stdClass mock）
+     */
+    private function registerFailure(mixed $admin): never
+    {
+        $maxFailures = (int) env('LOGIN_MAX_FAILURES', 5);
+        $lockMinutes = (int) env('LOGIN_LOCK_MINUTES', 15);
+
+        $admin->login_failure_count = (int) $admin->login_failure_count + 1;
+        $admin->last_failure_time = millisecond();
+
+        if ($admin->login_failure_count >= $maxFailures) {
+            $admin->locked_until_time = (new DateTimeImmutable('now', new DateTimeZone('UTC')))
+                ->modify("+{$lockMinutes} minutes")
+                ->format('Y-m-d H:i:s.v');
+        }
+
+        $admin->save();
+
+        paramError('账号或密码错误');
     }
 }

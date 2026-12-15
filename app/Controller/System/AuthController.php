@@ -19,9 +19,7 @@ use App\Dto\Auth\LoginRequest;
 use App\Service\Admin\Auth as AuthAction;
 use App\Service\Admin\Permission as PermissionAction;
 use App\Service\Admin\Profile as ProfileAction;
-use Hyperf\Context\ApplicationContext;
 use Hyperf\Di\Aop\ProceedingJoinPoint;
-use Hyperf\HttpServer\Contract\RequestInterface;
 use Hyperf\RateLimit\Annotation\RateLimit;
 
 class AuthController extends AbstractController
@@ -39,12 +37,13 @@ class AuthController extends AbstractController
 
     /**
      * 限流键：按客户端 IP 隔离.
+     *
+     * 与登录日志、操作日志同一口径：有反向代理时取 XFF 首段，
+     * 否则所有客户端会共享代理 IP 一个桶。
      */
     public static function rateLimitKey(ProceedingJoinPoint $joinPoint): string
     {
-        $request = ApplicationContext::getContainer()->get(RequestInterface::class);
-
-        return (string) ($request->getServerParams()['remote_addr'] ?? 'unknown');
+        return clientIp();
     }
 
     public function logout(): array

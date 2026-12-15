@@ -17,6 +17,8 @@ use App\Exception\BusinessException;
 use App\Model\Admin\SysAdminModel;
 use App\Service\Admin\Auth\Login;
 use App\Service\Ops\Session\CreateSession;
+use DateTimeImmutable;
+use DateTimeZone;
 use Hyperf\Context\Context;
 use Hyperf\Database\Model\Builder;
 use Hyperf\HttpServer\Contract\RequestInterface;
@@ -446,13 +448,136 @@ class LoginTest extends TestCase
         $this->mockFind($model, $admin);
 
         $request = Mockery::mock(RequestInterface::class);
-        $request->shouldReceive('getHeaderLine')->with('User-Agent')->andReturn('');
+        $request->shouldReceive('getHeaderLine')->byDefault()->andReturn('');
         $request->shouldReceive('getServerParams')->andReturn([]);
 
         $this->buildAction(adminModel: $model, request: $request)
             ->handle(LoginRequest::fromArray(['username' => 'admin', 'password' => 'admin123']));
 
-        $this->assertSame('127.0.0.1', $admin->last_login_ip);
+        $this->assertSame('0.0.0.0', $admin->last_login_ip);
+    }
+
+    public function testLoginIpPrefersFirstXForwardedForSegment(): void
+    {
+        // 反向代理后 remote_addr 是代理 IP，应取 XFF 首段作为客户端真实 IP
+        $admin = $this->fakeAdmin();
+        $model = Mockery::mock(SysAdminModel::class);
+        $this->mockFind($model, $admin);
+
+        $request = Mockery::mock(RequestInterface::class);
+        $request->shouldReceive('getHeaderLine')->byDefault()->andReturnUsing(
+            static fn (string $header): string => $header === 'X-Forwarded-For'
+                ? ' 203.0.113.9 , 10.0.0.1'
+                : ''
+        );
+        $request->shouldReceive('getServerParams')->andReturn(['remote_addr' => '127.0.0.1']);
+
+        $this->buildAction(adminModel: $model, request: $request)
+            ->handle(LoginRequest::fromArray(['username' => 'admin', 'password' => 'admin123']));
+
+        $this->assertSame('203.0.113.9', $admin->last_login_ip);
+    }
+
+    // ==================== 失败计数与账号锁定 ====================
+
+    public function testWrongPasswordIncrementsFailureCount(): void
+    {
+        $admin = $this->fakeAdmin(['login_failure_count' => 2]);
+        $model = Mockery::mock(SysAdminModel::class);
+        $this->mockFind($model, $admin);
+
+        $this->expectException(BusinessException::class);
+        $this->expectExceptionMessage('账号或密码错误');
+
+        try {
+            $this->buildAction(adminModel: $model)
+                ->handle(LoginRequest::fromArray(['username' => 'admin', 'password' => 'wrong-pass']));
+        } finally {
+            $this->assertSame(3, $admin->login_failure_count);
+            $this->assertNotNull($admin->last_failure_time);
+            // 未达阈值不应上锁
+            $this->assertNull($admin->locked_until_time);
+        }
+    }
+
+    public function testFailureCountReachingThresholdLocksAccount(): void
+    {
+        // 默认阈值 5 次（LOGIN_MAX_FAILURES），第 5 次失败时上锁 15 分钟
+        $admin = $this->fakeAdmin(['login_failure_count' => 4]);
+        $model = Mockery::mock(SysAdminModel::class);
+        $this->mockFind($model, $admin);
+
+        $this->expectException(BusinessException::class);
+        $this->expectExceptionMessage('账号或密码错误');
+
+        try {
+            $this->buildAction(adminModel: $model)
+                ->handle(LoginRequest::fromArray(['username' => 'admin', 'password' => 'wrong-pass']));
+        } finally {
+            $this->assertSame(5, $admin->login_failure_count);
+            $this->assertNotNull($admin->locked_until_time);
+            $lockedTs = strtotime((string) $admin->locked_until_time);
+            $this->assertGreaterThan(time(), $lockedTs);
+            $this->assertLessThanOrEqual(time() + 15 * 60 + 5, $lockedTs);
+        }
+    }
+
+    public function testLockedAccountRejectsLoginEvenWithCorrectPassword(): void
+    {
+        $lockedUntil = (new DateTimeImmutable('now', new DateTimeZone('UTC')))
+            ->modify('+10 minutes')
+            ->format('Y-m-d H:i:s.v');
+        $admin = $this->fakeAdmin([
+            'login_failure_count' => 5,
+            'locked_until_time' => $lockedUntil,
+        ]);
+        $model = Mockery::mock(SysAdminModel::class);
+        $this->mockFind($model, $admin);
+
+        // 锁定期内即使密码正确也拒绝，且不再创建会话
+        $createSession = Mockery::mock(CreateSession::class);
+        $createSession->shouldNotReceive('handle');
+
+        $this->expectException(BusinessException::class);
+        $this->expectExceptionMessage('账号已锁定，请 10 分钟后再试');
+
+        $this->buildAction(adminModel: $model, createSession: $createSession)
+            ->handle(LoginRequest::fromArray(['username' => 'admin', 'password' => 'admin123']));
+    }
+
+    public function testExpiredLockResetsCountAndAllowsLogin(): void
+    {
+        // 锁定期已满：就地解锁、重新计数，密码正确即登录成功
+        $expiredAt = (new DateTimeImmutable('now', new DateTimeZone('UTC')))
+            ->modify('-5 minutes')
+            ->format('Y-m-d H:i:s.v');
+        $admin = $this->fakeAdmin([
+            'login_failure_count' => 5,
+            'locked_until_time' => $expiredAt,
+        ]);
+        $model = Mockery::mock(SysAdminModel::class);
+        $this->mockFind($model, $admin);
+
+        $result = $this->buildAction(adminModel: $model)
+            ->handle(LoginRequest::fromArray(['username' => 'admin', 'password' => 'admin123']));
+
+        $this->assertArrayHasKey('token', $result);
+        $this->assertSame(0, $admin->login_failure_count);
+        $this->assertNull($admin->locked_until_time);
+    }
+
+    public function testSuccessfulLoginClearsStaleFailureState(): void
+    {
+        // 登录成功后失败计数与锁定状态清零
+        $admin = $this->fakeAdmin(['login_failure_count' => 3]);
+        $model = Mockery::mock(SysAdminModel::class);
+        $this->mockFind($model, $admin);
+
+        $this->buildAction(adminModel: $model)
+            ->handle(LoginRequest::fromArray(['username' => 'admin', 'password' => 'admin123']));
+
+        $this->assertSame(0, $admin->login_failure_count);
+        $this->assertNull($admin->locked_until_time);
     }
 
     // ==================== Helper ====================
@@ -472,6 +597,8 @@ class LoginTest extends TestCase
             'last_login_time' => null,
             'last_login_ip' => null,
             'login_failure_count' => 0,
+            'locked_until_time' => null,
+            'last_failure_time' => null,
         ];
         $attrs = array_merge($defaults, $overrides);
 
@@ -498,9 +625,15 @@ class LoginTest extends TestCase
         $createSession ??= Mockery::mock(CreateSession::class);
         $createSession->shouldReceive('handle')->byDefault()->andReturnNull();
 
-        $request ??= Mockery::mock(RequestInterface::class);
-        $request->shouldReceive('getHeaderLine')->with('User-Agent')->byDefault()->andReturn($userAgent);
-        $request->shouldReceive('getServerParams')->byDefault()->andReturn(['remote_addr' => $clientIp]);
+        // 仅在未传入自定义 request 时补默认期望：
+        // 否则同名方法的第二个 byDefault 期望会覆盖调用方精心设置的期望
+        if ($request === null) {
+            $request = Mockery::mock(RequestInterface::class);
+            $request->shouldReceive('getHeaderLine')->byDefault()->andReturnUsing(
+                static fn (string $header): string => $header === 'User-Agent' ? $userAgent : ''
+            );
+            $request->shouldReceive('getServerParams')->byDefault()->andReturn(['remote_addr' => $clientIp]);
+        }
 
         return new Login($adminModel, $createSession, $request);
     }
