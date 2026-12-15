@@ -73,6 +73,12 @@ class AppExceptionHandler extends ExceptionHandler
             'data' => $data,
         ], JSON_UNESCAPED_UNICODE);
 
+        // json_encode 失败（如消息里混入非法 UTF-8）时兜底为固定 JSON，
+        // 好过把 false 当响应体发出去
+        if ($body === false) {
+            $body = '{"success":false,"code":500,"message":"服务器内部错误","data":null}';
+        }
+
         return $response
             ->withHeader('Content-Type', 'application/json; charset=utf-8')
             ->withStatus($httpStatus)

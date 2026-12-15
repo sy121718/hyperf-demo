@@ -16,6 +16,7 @@ use App\Middleware\PermissionMiddleware;
 use App\Model\Rbac\SysPermissionDictModel;
 use Hyperf\Context\ApplicationContext;
 use Hyperf\Context\Context;
+use Hyperf\Contract\StdoutLoggerInterface;
 use Hyperf\DbConnection\Db;
 use Hyperf\HttpMessage\Server\Request;
 use Hyperf\HttpMessage\Server\Response;
@@ -153,6 +154,40 @@ class PermissionMiddlewareTest extends TestCase
     }
 
     /**
+     * 字典未登记的路由：fail-open 放行，但必须打告警让遗漏可见.
+     */
+    public function testUnregisteredRouteFailsOpenWithWarning(): void
+    {
+        Context::set('auth_user', ['id' => 1, 'username' => 'tester', 'is_admin' => 0, 'status' => 1]);
+
+        // 缓存全部未命中 → 走查库路径
+        $cache = Mockery::mock(CacheInterface::class);
+        $cache->shouldReceive('get')->andReturn(null);
+        $cache->shouldReceive('set')->andReturn(true);
+
+        // 查库也查不到登记 → fail-open
+        $permissionModel = Mockery::mock(SysPermissionDictModel::class);
+        $permissionModel->shouldReceive('where')->andReturnSelf();
+        $permissionModel->shouldReceive('first')->andReturn(null);
+
+        $logger = Mockery::mock(StdoutLoggerInterface::class);
+        $logger->shouldReceive('warning')->once()->with(Mockery::on(
+            static fn (string $message): bool => str_contains($message, '/api/admin/delete/{id}')
+        ));
+
+        $httpResponse = Mockery::mock(ResponseInterface::class);
+        $middleware = new PermissionMiddleware($httpResponse, $permissionModel, $cache, $logger);
+
+        $passthrough = new Response();
+        $handler = Mockery::mock(RequestHandlerInterface::class);
+        $handler->shouldReceive('handle')->once()->andReturn($passthrough);
+
+        $result = $middleware->process($this->makeRequest('DELETE', '/api/admin/delete/9'), $handler);
+
+        $this->assertSame($passthrough, $result);
+    }
+
+    /**
      * 取中间件真正参与匹配的路径.
      */
     private function resolvePath(string $method, string $uri): string
@@ -227,7 +262,7 @@ class PermissionMiddlewareTest extends TestCase
         /** @var MockInterface|SysPermissionDictModel $permissionModel */
         $permissionModel = Mockery::mock(SysPermissionDictModel::class);
 
-        return new PermissionMiddleware($httpResponse, $permissionModel, $cache);
+        return new PermissionMiddleware($httpResponse, $permissionModel, $cache, Mockery::mock(StdoutLoggerInterface::class));
     }
 
     private function makeRequest(string $method, string $uri): Request

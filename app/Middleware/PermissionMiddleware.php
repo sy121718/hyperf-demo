@@ -16,6 +16,7 @@ use App\Common\CacheKeys;
 use App\Model\Admin\SysAdminModel;
 use App\Model\Rbac\SysPermissionDictModel;
 use Hyperf\Context\Context;
+use Hyperf\Contract\StdoutLoggerInterface;
 use Hyperf\HttpServer\Contract\ResponseInterface as HttpResponse;
 use Hyperf\HttpServer\Router\Dispatched;
 use Psr\Http\Message\ResponseInterface;
@@ -30,6 +31,7 @@ class PermissionMiddleware implements MiddlewareInterface
         protected HttpResponse $response,
         protected SysPermissionDictModel $permissionModel,
         protected CacheInterface $cache,
+        protected StdoutLoggerInterface $logger,
     ) {
     }
 
@@ -118,6 +120,14 @@ class PermissionMiddleware implements MiddlewareInterface
             ->first(['perm_code', 'is_public']);
 
         $permCode = $perm?->perm_code;
+
+        if (! $permCode) {
+            // 字典未登记的路由默认放行（fail-open）：登记错 api_path 会让接口
+            // 静默敞开，这里打告警让遗漏可见。未命中结果已写缓存，
+            // 同一路由在 TTL 内最多告警一次。
+            $this->logger->warning(sprintf('权限字典未登记路由，默认放行: %s %s', $httpMethod, $apiPath));
+        }
+
         $this->cache->set($cacheKey, $permCode ?: '', CacheKeys::TTL_MEDIUM);
 
         return $permCode ?: null;
