@@ -46,6 +46,8 @@ class Gate
             return [];
         }
 
-        return SysAdminModel::permissionCodesByAdminCode($adminCode);
+        // 与权限中间件共用 perm:codes 缓存：概览页每次打开都要取权限码，
+        // 走缓存避免与中间件各查各的库
+        return SysAdminModel::cachedPermissionCodes($adminCode);
     }
 }

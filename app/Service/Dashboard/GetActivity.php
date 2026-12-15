@@ -17,6 +17,8 @@ use App\Model\Admin\SysOperationLogModel;
 use DateTimeImmutable;
 use DateTimeZone;
 
+use function Hyperf\Coroutine\parallel;
+
 /**
  * 概览页活跃度数据.
  *
@@ -61,17 +63,22 @@ class GetActivity
         $start = $today->modify('-6 days')->format('Y-m-d 00:00:00.000');
         $end = $today->format('Y-m-d 23:59:59.999');
 
-        $activity = [];
-
+        // 按权限构造任务：没权限的块连查询都不产生
+        $tasks = [];
         if ($this->allowed($permissionCodes, self::LOGIN_PERMISSION)) {
-            $activity['login_trend'] = $this->loginTrend($today, $start, $end);
+            $tasks['login_trend'] = fn () => $this->loginTrend($today, $start, $end);
         }
-
         if ($this->allowed($permissionCodes, self::OPERATION_PERMISSION)) {
-            $activity['operation_ranking'] = $this->operationRanking($start, $end);
+            $tasks['operation_ranking'] = fn () => $this->operationRanking($start, $end);
         }
 
-        return $activity;
+        if ($tasks === []) {
+            return [];
+        }
+
+        // 两个独立聚合查询并发执行；parallel 按加入时的键序返回，
+        // 输出顺序仍是 login_trend、operation_ranking
+        return parallel($tasks);
     }
 
     /**

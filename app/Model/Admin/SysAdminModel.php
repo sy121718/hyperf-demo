@@ -12,9 +12,11 @@ declare(strict_types=1);
 
 namespace App\Model\Admin;
 
+use App\Common\CacheKeys;
 use App\Common\Model\BaseModel;
 use App\Model\Rbac\SysRoleModel;
 use Hyperf\Database\Model\SoftDeletes;
+use Psr\SimpleCache\CacheInterface;
 
 class SysAdminModel extends BaseModel
 {
@@ -121,6 +123,32 @@ class SysAdminModel extends BaseModel
             ->where('admin_code', $adminCode)
             ->first()
             ?->permissionCodes() ?? [];
+    }
+
+    /**
+     * 带缓存地取权限码，与权限中间件共用 perm:codes:{adminCode} 缓存.
+     *
+     * 权限中间件每个请求都要解析权限码并写入该缓存；Dashboard 的 Gate
+     * 此前每次都重新查库（admin → roles → permission_codes 联表），与中间件
+     * 口径相同却各查各的。收敛到这里后两处读同一份缓存，概览页不再重复查库。
+     *
+     * $cache 传 null 时用容器默认缓存；注入了 CacheInterface 的调用方
+     * （如中间件）显式传入，便于单元测试注入假缓存。
+     *
+     * @return array<int, string>
+     */
+    public static function cachedPermissionCodes(string $adminCode, ?CacheInterface $cache = null): array
+    {
+        $cache ??= container()->get(CacheInterface::class);
+        $cacheKey = CacheKeys::permCodes($adminCode);
+
+        $codes = $cache->get($cacheKey);
+        if (! is_array($codes)) {
+            $codes = static::permissionCodesByAdminCode($adminCode);
+            $cache->set($cacheKey, $codes, CacheKeys::TTL_MEDIUM);
+        }
+
+        return $codes;
     }
 
     /**

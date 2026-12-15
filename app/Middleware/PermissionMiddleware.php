@@ -137,23 +137,10 @@ class PermissionMiddleware implements MiddlewareInterface
 
     private function hasPermission(string $adminCode, string $permCode): bool
     {
-        $cacheKey = CacheKeys::permCodes($adminCode);
-        $codes = $this->cache->get($cacheKey);
-
-        if ($codes === null) {
-            $codes = $this->loadUserPermCodes($adminCode);
-            $this->cache->set($cacheKey, $codes, CacheKeys::TTL_MEDIUM);
-        }
+        // 权限码解析与缓存收敛到 SysAdminModel，Gate 共用同一份 perm:codes 缓存
+        $codes = SysAdminModel::cachedPermissionCodes($adminCode, $this->cache);
 
         return in_array($permCode, $codes, true);
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    private function loadUserPermCodes(string $adminCode): array
-    {
-        return SysAdminModel::permissionCodesByAdminCode($adminCode);
     }
 
     private function forbidden(string $message): ResponseInterface

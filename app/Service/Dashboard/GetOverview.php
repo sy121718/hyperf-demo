@@ -22,6 +22,8 @@ use App\Model\Rbac\SysMenuModel;
 use App\Model\Rbac\SysPermissionDictModel;
 use App\Model\Rbac\SysRoleModel;
 
+use function Hyperf\Coroutine\parallel;
+
 /**
  * 概览页指标聚合.
  *
@@ -51,19 +53,37 @@ class GetOverview
      */
     public function handle(?array $permissionCodes): array
     {
-        $cards = [];
+        // 子协程不继承 Context，未读公告数需要 userId，先在父协程取好再传入
+        $userId = (int) currentUser('id');
 
-        foreach ($this->definitions() as $definition) {
+        // 先按权限过滤：无权限的卡片连查询都不产生
+        $visible = [];
+        foreach ($this->definitions($userId) as $definition) {
             // null = 超管，不看权限码直接给全部卡片
             if ($permissionCodes !== null
                 && ! in_array($definition['permission'], $permissionCodes, true)) {
                 continue;
             }
+            $visible[] = $definition;
+        }
 
+        if ($visible === []) {
+            return [];
+        }
+
+        // 计数查询并发执行：概览页是高频入口，8 个 COUNT 串行会放大首屏延迟。
+        // 全部是只读查询，不存在事务可见性问题；parallel 按入参键序返回结果
+        $counts = parallel(array_map(
+            static fn (array $definition): callable => static fn (): int => (int) $definition['count'](),
+            $visible
+        ));
+
+        $cards = [];
+        foreach ($visible as $index => $definition) {
             $cards[] = [
                 'key' => $definition['key'],
                 'title' => $definition['title'],
-                'value' => (int) ($definition['count'])(),
+                'value' => $counts[$index],
                 'path' => $definition['path'],
             ];
         }
@@ -74,9 +94,11 @@ class GetOverview
     /**
      * 指标定义：key / 标题 / 所需权限码 / 跳转路径 / 计数回调.
      *
+     * @param int $userId 当前登录用户 ID，未读公告数按人计算；
+     *                    在父协程捕获后经闭包传入，子协程无需再读 Context
      * @return array<int, array{key: string, title: string, permission: string, path: string, count: callable(): int}>
      */
-    private function definitions(): array
+    private function definitions(int $userId): array
     {
         return [
             [
@@ -105,7 +127,7 @@ class GetOverview
                 'title' => '未读公告',
                 'permission' => 'notice:unreadCount',
                 'path' => '/notify/notice',
-                'count' => fn () => $this->unreadNoticeCount(),
+                'count' => fn () => $this->unreadNoticeCount($userId),
             ],
             [
                 'key' => 'menu_total',
@@ -145,10 +167,8 @@ class GetOverview
      * 复用 GetUnreadCount 同一口径（已发布且本人没有已读记录），
      * 直接数而不是「总数 - 已读数」：过期公告的已读记录会让后者算少。
      */
-    private function unreadNoticeCount(): int
+    private function unreadNoticeCount(int $userId): int
     {
-        $userId = (int) currentUser('id');
-
         return (int) $this->noticeModel
             ->published()
             ->whereNotExists(function ($query) use ($userId) {
