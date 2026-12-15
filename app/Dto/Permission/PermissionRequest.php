@@ -60,14 +60,15 @@ class PermissionRequest extends BaseRequestDto
                 'status' => 'nullable|in:0,1',
                 'is_public' => 'nullable|in:0,1',
             ],
+            // 批量操作逐条处理，封顶 200 防止超大 payload 拖垮单请求
             'batchCreate' => [
-                'items' => 'required|array|min:1',
+                'items' => 'required|array|min:1|max:200',
             ],
             'batchUpdate' => [
-                'items' => 'required|array|min:1',
+                'items' => 'required|array|min:1|max:200',
             ],
             'batchDelete' => [
-                'ids' => 'required|array|min:1',
+                'ids' => 'required|array|min:1|max:200',
                 'ids.*' => 'integer|min:1',
             ],
             // 单行操作：主键在路由参数里，由基类 validationData() 并入校验数据
