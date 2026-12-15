@@ -13,14 +13,18 @@ declare(strict_types=1);
 namespace HyperfTest\Cases\Unit\Service\CronJob;
 
 use App\Dto\CronJob\CronJobRequest;
+use App\Exception\BusinessException;
 use App\Model\CronJob\SysCronJobModel;
 use App\Service\CronJob\Run;
 use App\Service\CronJob\RunDue;
 use Hyperf\Collection\Collection;
 use Hyperf\Crontab\Parser;
 use Hyperf\Database\Model\Builder;
+use Hyperf\Logger\LoggerFactory;
 use Mockery;
+use Mockery\MockInterface;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 
 /**
  * @internal
@@ -51,9 +55,46 @@ class RunDueTest extends TestCase
         $run = Mockery::mock(Run::class);
         $run->shouldReceive('handle')->with(Mockery::type(CronJobRequest::class))->once();
 
-        $action = new RunDue($model, new Parser(), $run);
+        $action = new RunDue($model, new Parser(), $run, $this->loggerFactory());
 
         $this->assertSame([['job_id' => 1, 'job_name' => '每分钟任务']], $action->handle());
+    }
+
+    public function testOneFailingJobDoesNotBlockOthers(): void
+    {
+        // 第一个任务抛异常（如扫描后被删除），不应打断第二个到期任务
+        $jobs = new Collection([
+            $this->job(1, '坏任务', '* * * * *'),
+            $this->job(2, '好任务', '* * * * *'),
+        ]);
+
+        $builder = Mockery::mock(Builder::class);
+        $builder->shouldReceive('get')->andReturn($jobs);
+
+        $model = Mockery::mock(SysCronJobModel::class);
+        $model->shouldReceive('where')->with('status', 1)->andReturn($builder);
+
+        $run = Mockery::mock(Run::class);
+        $run->shouldReceive('handle')
+            ->with(Mockery::on(static fn (CronJobRequest $r): bool => $r->id === 1))
+            ->andThrow(new BusinessException(404, '定时任务不存在'))
+            ->once();
+        $run->shouldReceive('handle')
+            ->with(Mockery::on(static fn (CronJobRequest $r): bool => $r->id === 2))
+            ->andReturn(['job_id' => 2])
+            ->once();
+
+        $logger = Mockery::mock(LoggerInterface::class);
+        $logger->shouldReceive('error')->once()->with('定时任务执行失败', Mockery::on(
+            static fn (array $ctx): bool => ($ctx['job_id'] ?? null) === 1
+        ));
+
+        $loggerFactory = Mockery::mock(LoggerFactory::class);
+        $loggerFactory->shouldReceive('get')->with('cron-job')->andReturn($logger);
+
+        $action = new RunDue($model, new Parser(), $run, $loggerFactory);
+
+        $this->assertSame([['job_id' => 2, 'job_name' => '好任务']], $action->handle());
     }
 
     public function testRunsNothingWhenAllJobsIdle(): void
@@ -72,9 +113,22 @@ class RunDueTest extends TestCase
         $run = Mockery::mock(Run::class);
         $run->shouldNotReceive('handle');
 
-        $action = new RunDue($model, new Parser(), $run);
+        $action = new RunDue($model, new Parser(), $run, $this->loggerFactory());
 
         $this->assertSame([], $action->handle());
+    }
+
+    /**
+     * 无失败发生时的空日志工厂.
+     */
+    private function loggerFactory(): MockInterface
+    {
+        $loggerFactory = Mockery::mock(LoggerFactory::class);
+        $logger = Mockery::mock(LoggerInterface::class);
+        $logger->shouldNotReceive('error');
+        $loggerFactory->shouldReceive('get')->with('cron-job')->andReturn($logger);
+
+        return $loggerFactory;
     }
 
     private function job(int $id, string $name, string $rule): SysCronJobModel

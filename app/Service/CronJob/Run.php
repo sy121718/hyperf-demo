@@ -36,7 +36,14 @@ class Run
         }
 
         try {
-            $process = new Process(explode(' ', $job->command));
+            // 按空格切分且保留引号内参数（如 send "a b" 应为一个参数）；
+            // escape 必须显式传入，否则 PHP 8.5 起触发弃用告警
+            $commandArgs = array_values(array_filter(
+                str_getcsv((string) $job->command, ' ', '"', '\\'),
+                static fn (string $arg): bool => $arg !== ''
+            ));
+
+            $process = new Process($commandArgs);
             $process->setTimeout(120);
             $process->run();
 

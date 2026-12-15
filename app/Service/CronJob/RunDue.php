@@ -15,6 +15,8 @@ namespace App\Service\CronJob;
 use App\Dto\CronJob\CronJobRequest;
 use App\Model\CronJob\SysCronJobModel;
 use Hyperf\Crontab\Parser;
+use Hyperf\Logger\LoggerFactory;
+use Throwable;
 
 /**
  * 数据库定时任务调度入口.
@@ -31,11 +33,14 @@ class RunDue
         protected SysCronJobModel $cronJobModel,
         protected Parser $parser,
         protected Run $run,
+        protected LoggerFactory $loggerFactory,
     ) {
     }
 
     /**
      * 扫描并执行当前分钟到期的任务.
+     *
+     * 单个任务失败不阻断本轮其余到期任务：失败记日志后继续。
      *
      * @return array<int, array{job_id: int, job_name: string}> 本轮执行的任务
      */
@@ -55,9 +60,19 @@ class RunDue
                 continue;
             }
 
-            // 调度器没有 HTTP 上下文，用 fromArray 脱离请求构造 DTO
-            $this->run->handle(CronJobRequest::fromArray(['id' => (int) $job->id]));
-            $executed[] = ['job_id' => (int) $job->id, 'job_name' => (string) $job->job_name];
+            try {
+                // 调度器没有 HTTP 上下文，用 fromArray 脱离请求构造 DTO
+                $this->run->handle(CronJobRequest::fromArray(['id' => (int) $job->id]));
+                $executed[] = ['job_id' => (int) $job->id, 'job_name' => (string) $job->job_name];
+            } catch (Throwable $e) {
+                // 任务可能在扫描后被停用或删除、命令本身异常等，
+                // 记日志跳过，不让单个坏任务打断整分钟的调度
+                $this->loggerFactory->get('cron-job')->error('定时任务执行失败', [
+                    'job_id' => (int) $job->id,
+                    'job_name' => (string) $job->job_name,
+                    'error' => $e->getMessage(),
+                ]);
+            }
         }
 
         return $executed;
