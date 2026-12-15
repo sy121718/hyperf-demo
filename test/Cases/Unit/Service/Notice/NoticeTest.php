@@ -29,12 +29,15 @@ use Hyperf\Collection\Collection;
 use Hyperf\Context\Context;
 use Hyperf\Contract\LengthAwarePaginatorInterface;
 use Mockery;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use PHPUnit\Framework\TestCase;
 
 /**
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class NoticeTest extends TestCase
 {
     protected function tearDown(): void

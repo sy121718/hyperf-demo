@@ -23,13 +23,16 @@ use Hyperf\Context\Context;
 use Hyperf\Database\Model\Builder;
 use HyperfTest\Cases\TestCase;
 use Mockery;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use Psr\SimpleCache\CacheInterface;
 use stdClass;
 
 /**
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class ConfigTest extends TestCase
 {
     protected function setUp(): void

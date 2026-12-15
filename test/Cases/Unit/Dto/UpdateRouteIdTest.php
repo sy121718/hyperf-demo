@@ -28,7 +28,9 @@ use Hyperf\HttpMessage\Server\Response as PsrResponse;
 use Hyperf\HttpServer\Router\Dispatched;
 use Hyperf\HttpServer\Router\Handler;
 use Hyperf\Validation\ValidationException;
+use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Internal;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -39,8 +41,9 @@ use PHPUnit\Framework\TestCase;
  * 这里逐个模块验证：路由带的 id 能落到属性上，控制器不再需要手工赋值。
  *
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class UpdateRouteIdTest extends TestCase
 {
     public function setUp(): void

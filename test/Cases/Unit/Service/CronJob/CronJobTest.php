@@ -20,12 +20,15 @@ use App\Service\CronJob\Delete;
 use App\Service\CronJob\GetInfo;
 use App\Service\CronJob\Update;
 use Mockery;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use PHPUnit\Framework\TestCase;
 
 /**
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class CronJobTest extends TestCase
 {
     protected function tearDown(): void

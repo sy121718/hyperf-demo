@@ -16,6 +16,8 @@ use App\Model\Admin\SysAdminModel;
 use Hyperf\Context\Context;
 use Hyperf\DbConnection\Db;
 use HyperfTest\Cases\TestCase;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 
 /**
  * 权限码聚合的唯一入口验证.
@@ -27,8 +29,9 @@ use HyperfTest\Cases\TestCase;
  * 所有用例都在事务里执行并回滚，不污染真实数据。
  *
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class PermissionCodesTest extends TestCase
 {
     protected function setUp(): void

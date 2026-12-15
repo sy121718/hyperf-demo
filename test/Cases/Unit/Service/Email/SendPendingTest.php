@@ -22,6 +22,8 @@ use Hyperf\Collection\Collection;
 use Hyperf\Config\Config;
 use Hyperf\Database\Model\Builder;
 use Mockery;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\Mailer;
@@ -29,8 +31,9 @@ use Symfony\Component\Mailer\Transport\TransportInterface;
 
 /**
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class SendPendingTest extends TestCase
 {
     protected function tearDown(): void

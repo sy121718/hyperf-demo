@@ -20,6 +20,8 @@ use App\Service\Role\RemoveRoleFromAdmin;
 use Hyperf\Context\Context;
 use Hyperf\DbConnection\Db;
 use HyperfTest\Cases\TestCase;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 
 /**
  * 移除角色必须按 role_code 操作 pivot 表.
@@ -28,8 +30,9 @@ use HyperfTest\Cases\TestCase;
  * detach() 按 role_code 列匹配。接口传的是角色自增 id，直接用会匹配不到任何记录，
  * 接口返回成功但角色实际还在管理员身上。
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class RemoveRoleFromAdminTest extends TestCase
 {
     private const ADMIN_CODE = 'remove_role_probe';

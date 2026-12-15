@@ -14,14 +14,17 @@ namespace HyperfTest\Cases\Unit\Middleware;
 
 use App\Middleware\OperationLogMiddleware;
 use HyperfTest\Cases\TestCase;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 
 /**
  * 操作日志中间件必须能从容器解析（构造依赖 RecordOperation 与 StdoutLoggerInterface），
  * 否则路由注册后第一个写请求就会 500.
  *
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class OperationLogMiddlewareContainerTest extends TestCase
 {
     public function testMiddlewareResolvesFromContainer(): void

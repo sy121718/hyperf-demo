@@ -21,11 +21,14 @@ use App\Service\Admin\Profile\UpdateProfile;
 use Hyperf\Context\Context;
 use HyperfTest\Cases\TestCase;
 use Mockery;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 
 /**
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class ProfileTest extends TestCase
 {
     protected function setUp(): void

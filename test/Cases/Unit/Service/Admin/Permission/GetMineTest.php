@@ -20,13 +20,16 @@ use Hyperf\DbConnection\Db;
 use HyperfTest\Cases\TestCase;
 use Mockery;
 use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 
 /**
  * /auth/permissions 返回的权限码必须与模型统一入口口径一致：
  * 只算启用中的角色、跨角色去重。这个接口是前端按钮级权限的唯一数据源。
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class GetMineTest extends TestCase
 {
     private const ADMIN_CODE = 'get_mine_probe';

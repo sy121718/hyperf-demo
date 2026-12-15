@@ -18,12 +18,15 @@ use App\Service\Notice\GetUnreadCount;
 use Hyperf\Context\Context;
 use Hyperf\DbConnection\Db;
 use HyperfTest\Cases\TestCase;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 
 /**
  * 未读数必须在真实数据上算对，尤其是「过期通知的已读记录」这种边界.
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class UnreadCountScenarioTest extends TestCase
 {
     private int $userId;

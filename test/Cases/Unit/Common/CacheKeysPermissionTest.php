@@ -14,6 +14,7 @@ namespace HyperfTest\Cases\Unit\Common;
 
 use App\Common\CacheKeys;
 use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -26,6 +27,7 @@ use PHPUnit\Framework\TestCase;
  * @internal
  */
 #[CoversNothing]
+#[Internal]
 class CacheKeysPermissionTest extends TestCase
 {
     public function testCoversEveryKeyAffectedByPermissionChanges(): void

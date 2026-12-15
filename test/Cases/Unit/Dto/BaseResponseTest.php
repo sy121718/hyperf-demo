@@ -16,14 +16,17 @@ use App\Dto\Menu\MenuResponse;
 use App\Dto\Role\RoleResponse;
 use Hyperf\Contract\LengthAwarePaginatorInterface;
 use Mockery;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use PHPUnit\Framework\TestCase;
 
 /**
  * 覆盖响应 DTO 的字段白名单裁剪与特殊字段转换.
  *
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class BaseResponseTest extends TestCase
 {
     protected function tearDown(): void

@@ -21,6 +21,8 @@ use Hyperf\Database\Model\Builder;
 use HyperfTest\Cases\TestCase;
 use Mockery;
 use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 
 /**
  * 概览活跃度按权限决定返回哪些数据块.
@@ -30,8 +32,9 @@ use Mockery\MockInterface;
  * - 登录趋势固定 7 个 UTC 自然日，缺失日期补 0；
  * - 统计窗口以 UTC 为准，用闭区间覆盖到毫秒。
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class GetActivityTest extends TestCase
 {
     protected function tearDown(): void

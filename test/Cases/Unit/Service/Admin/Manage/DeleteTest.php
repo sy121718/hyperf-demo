@@ -23,11 +23,14 @@ use Hyperf\Database\Model\Builder;
 use HyperfTest\Cases\TestCase;
 use Mockery;
 use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 
 /**
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class DeleteTest extends TestCase
 {
     protected function setUp(): void

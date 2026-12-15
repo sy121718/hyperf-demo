@@ -15,6 +15,8 @@ namespace HyperfTest\Cases\Unit\Route;
 use Hyperf\HttpServer\Router\DispatcherFactory;
 use Hyperf\HttpServer\Router\Handler;
 use HyperfTest\Cases\TestCase;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use ReflectionClass;
 use ReflectionMethod;
 
@@ -26,8 +28,9 @@ use ReflectionMethod;
  * 指向从未实现过的方法，静默挂在线上很久。
  *
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class RouteDefinitionTest extends TestCase
 {
     public function testEveryRoutePointsToAnExistingControllerMethod(): void

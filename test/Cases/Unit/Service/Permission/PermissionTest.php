@@ -24,12 +24,15 @@ use App\Service\Permission\Update;
 use Hyperf\Context\Context;
 use HyperfTest\Cases\TestCase;
 use Mockery;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use stdClass;
 
 /**
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class PermissionTest extends TestCase
 {
     protected function setUp(): void

@@ -20,6 +20,8 @@ use App\Service\Role\AssignRolesToAdmin;
 use Hyperf\Context\Context;
 use Hyperf\DbConnection\Db;
 use HyperfTest\Cases\TestCase;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 
 /**
  * 分配角色必须按 role_code 写 pivot 表.
@@ -32,8 +34,9 @@ use HyperfTest\Cases\TestCase;
  * 种子数据真实提交，不包事务：AssignRolesToAdmin 内部用 parallel() 并发查库，
  * 协程被分配到另外的连接，看不到未提交的事务数据。
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class AssignRolesToAdminTest extends TestCase
 {
     private const ADMIN_CODE = 'assign_probe';

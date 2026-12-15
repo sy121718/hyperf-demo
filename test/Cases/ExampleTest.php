@@ -12,10 +12,14 @@ declare(strict_types=1);
 
 namespace HyperfTest\Cases;
 
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
+
 /**
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class ExampleTest extends TestCase
 {
     public function testUnauthenticatedProfile(): void

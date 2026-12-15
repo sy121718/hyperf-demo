@@ -26,12 +26,15 @@ use Hyperf\Database\Model\Collection as BaseCollection;
 use HyperfTest\Cases\TestCase;
 use Mockery;
 use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use Psr\SimpleCache\CacheInterface;
 
 /**
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class SessionExtraTest extends TestCase
 {
     protected function setUp(): void

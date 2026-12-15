@@ -18,12 +18,15 @@ use App\Service\Ops\LoginLog\GetMyList;
 use Hyperf\Context\Context;
 use HyperfTest\Cases\TestCase;
 use Mockery;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 
 /**
  * 我的登录日志：status 是 0/1 两态，0 必须能作为筛选值生效。
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class GetMyListTest extends TestCase
 {
     protected function setUp(): void

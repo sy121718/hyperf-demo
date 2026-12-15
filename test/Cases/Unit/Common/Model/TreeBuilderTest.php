@@ -13,13 +13,16 @@ declare(strict_types=1);
 namespace HyperfTest\Cases\Unit\Common\Model;
 
 use App\Common\Utils\Model\TreeBuilder;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use PHPUnit\Framework\TestCase;
 
 /**
  * 树构建：正常嵌套不变；环组件与孤儿节点不再静默丢失.
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class TreeBuilderTest extends TestCase
 {
     /**

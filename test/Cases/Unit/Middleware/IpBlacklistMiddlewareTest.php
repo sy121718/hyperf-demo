@@ -22,6 +22,8 @@ use Hyperf\HttpServer\Contract\ResponseInterface as HttpResponse;
 use HyperfTest\Cases\TestCase;
 use Mockery;
 use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Psr\SimpleCache\CacheInterface;
@@ -29,8 +31,9 @@ use Psr\SimpleCache\CacheInterface;
 /**
  * IP 黑名单中间件：封禁 IP 直接 403，未封禁放行，缓存命中不查库.
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class IpBlacklistMiddlewareTest extends TestCase
 {
     /** @var null|array<string, mixed> 最近一次 json() 收到的响应体 */

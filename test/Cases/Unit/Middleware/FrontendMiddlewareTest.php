@@ -20,6 +20,7 @@ use Hyperf\HttpMessage\Uri\Uri;
 use Hyperf\HttpServer\Contract\ResponseInterface;
 use Mockery;
 use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\RequestHandlerInterface;
 
@@ -27,6 +28,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * @internal
  */
 #[CoversNothing]
+#[Internal]
 class FrontendMiddlewareTest extends TestCase
 {
     private string $publicPath;

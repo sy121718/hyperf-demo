@@ -20,11 +20,14 @@ use Hyperf\Context\Context;
 use HyperfTest\Cases\TestCase;
 use Mockery;
 use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 
 /**
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class ResetPasswordTest extends TestCase
 {
     private static int $mockCounter = 0;

@@ -18,6 +18,7 @@ use Hyperf\HttpMessage\Server\Request;
 use Hyperf\HttpMessage\Server\Response;
 use Mockery;
 use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -27,6 +28,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * @internal
  */
 #[CoversNothing]
+#[Internal]
 class CorsMiddlewareTest extends TestCase
 {
     protected function tearDown(): void
@@ -91,7 +93,7 @@ class CorsMiddlewareTest extends TestCase
 
         // CORS 头写在 Context 响应上（服务端最终取 Context 响应发送），
         // 中间件返回值是 handler 的响应，断言要看 Context
-        /** @var Response $response */
+        /* @var Response $response */
         return Context::get(ResponseInterface::class);
     }
 }

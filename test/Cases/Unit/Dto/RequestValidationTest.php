@@ -23,6 +23,8 @@ use Hyperf\HttpMessage\Server\Response as PsrResponse;
 use Hyperf\HttpServer\Router\Dispatched;
 use Hyperf\HttpServer\Router\Handler;
 use Hyperf\Validation\ValidationException;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -30,8 +32,9 @@ use PHPUnit\Framework\TestCase;
  * 按 action 选规则、路由参数参与校验、校验通过后回填属性。
  *
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class RequestValidationTest extends TestCase
 {
     public function setUp(): void

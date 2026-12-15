@@ -15,14 +15,17 @@ namespace HyperfTest\Cases\Unit\Common\Model;
 use App\Common\Utils\Model\DescendantCollector;
 use App\Model\Rbac\SysMenuModel;
 use Mockery;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use PHPUnit\Framework\TestCase;
 use stdClass;
 
 /**
  * 子孙收集器：单次查询 + 内存建图，验证多层展开、环防护与孤立节点排除.
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class DescendantCollectorTest extends TestCase
 {
     protected function tearDown(): void

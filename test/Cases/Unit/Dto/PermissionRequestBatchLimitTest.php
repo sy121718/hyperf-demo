@@ -23,14 +23,17 @@ use Hyperf\HttpMessage\Server\Response as PsrResponse;
 use Hyperf\HttpServer\Router\Dispatched;
 use Hyperf\HttpServer\Router\Handler;
 use Hyperf\Validation\ValidationException;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use PHPUnit\Framework\TestCase;
 
 /**
  * 权限批量接口的 items/ids 封顶校验：超过 200 条应在校验层拒绝.
  *
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class PermissionRequestBatchLimitTest extends TestCase
 {
     public function setUp(): void

@@ -19,13 +19,16 @@ use App\Service\Attachment\Delete;
 use App\Service\Attachment\GetList;
 use App\Service\Attachment\Upload;
 use Mockery;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use PHPUnit\Framework\TestCase;
 use stdClass;
 
 /**
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class AttachmentTest extends TestCase
 {
     protected function tearDown(): void

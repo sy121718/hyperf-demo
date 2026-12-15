@@ -18,7 +18,6 @@ use App\Exception\BusinessException;
 use App\Model\Admin\SysAdminModel;
 use App\Model\Admin\SysAdminRoleModel;
 use App\Model\Rbac\SysMenuModel;
-use App\Model\Rbac\SysPermissionDictModel;
 use App\Model\Rbac\SysRoleModel;
 use App\Service\Role\AssignMenus;
 use App\Service\Role\BatchDelete;
@@ -31,13 +30,16 @@ use Hyperf\Context\Context;
 use Hyperf\Redis\Redis;
 use HyperfTest\Cases\TestCase;
 use Mockery;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use Psr\SimpleCache\CacheInterface;
 use stdClass;
 
 /**
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class RoleTest extends TestCase
 {
     protected function setUp(): void

@@ -16,6 +16,8 @@ use App\Dto\Role\RoleRequest;
 use Hyperf\Context\Context;
 use Hyperf\Context\RequestContext;
 use Hyperf\HttpMessage\Server\Request as PsrRequest;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -25,8 +27,9 @@ use PHPUnit\Framework\TestCase;
  * 路由上下文相关的行为（场景规则、路由参数合并）见 RequestValidationTest。
  *
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class BaseRequestDtoTest extends TestCase
 {
     public function setUp(): void

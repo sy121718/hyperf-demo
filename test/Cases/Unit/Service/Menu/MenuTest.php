@@ -23,13 +23,16 @@ use App\Service\Menu\Update;
 use Hyperf\Context\Context;
 use HyperfTest\Cases\TestCase;
 use Mockery;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use Psr\SimpleCache\CacheInterface;
 use stdClass;
 
 /**
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class MenuTest extends TestCase
 {
     protected function setUp(): void

@@ -28,6 +28,7 @@ use Mockery;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Internal;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface as PsrResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -39,6 +40,7 @@ use ReflectionMethod;
  * @internal
  */
 #[CoversNothing]
+#[Internal]
 class PermissionMiddlewareTest extends TestCase
 {
     protected function tearDown(): void

@@ -23,13 +23,16 @@ use Hyperf\Database\Model\Builder;
 use Hyperf\Logger\LoggerFactory;
 use Mockery;
 use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
 /**
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class RunDueTest extends TestCase
 {
     protected function tearDown(): void

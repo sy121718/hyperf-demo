@@ -19,6 +19,8 @@ use App\Service\Notice\SetTargets;
 use Hyperf\Context\Context;
 use Hyperf\DbConnection\Db;
 use HyperfTest\Cases\TestCase;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use Throwable;
 
 /**
@@ -29,8 +31,9 @@ use Throwable;
  * 这里走真实数据库，确保写入形状与列定义一致，且先删后插在事务内。
  *
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class NoticeTargetsTest extends TestCase
 {
     protected function setUp(): void

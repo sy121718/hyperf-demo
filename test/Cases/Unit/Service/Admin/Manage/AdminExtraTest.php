@@ -29,13 +29,16 @@ use Hyperf\Database\Model\Collection;
 use HyperfTest\Cases\TestCase;
 use Mockery;
 use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use Psr\SimpleCache\CacheInterface;
 use stdClass;
 
 /**
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class AdminExtraTest extends TestCase
 {
     protected function setUp(): void

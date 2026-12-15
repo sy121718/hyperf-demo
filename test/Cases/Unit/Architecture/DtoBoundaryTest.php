@@ -17,6 +17,8 @@ use FilesystemIterator;
 use Hyperf\HttpServer\Router\DispatcherFactory;
 use Hyperf\HttpServer\Router\Handler;
 use HyperfTest\Cases\TestCase;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use ReflectionMethod;
@@ -43,8 +45,9 @@ use SplFileInfo;
  * 守护测试的目的是拦住裸数组出口，不是做完整数据流分析。
  *
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class DtoBoundaryTest extends TestCase
 {
     /**

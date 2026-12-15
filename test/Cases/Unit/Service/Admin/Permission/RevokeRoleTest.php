@@ -20,6 +20,8 @@ use App\Service\Admin\Permission\RevokeRole;
 use Hyperf\Context\Context;
 use Hyperf\DbConnection\Db;
 use HyperfTest\Cases\TestCase;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 
 /**
  * 回收角色必须按 role_code 操作 pivot 表，不能用自增 id.
@@ -32,8 +34,9 @@ use HyperfTest\Cases\TestCase;
  * RevokeRole 内部用 parallel() 并发查库，协程会被分配到另外的连接，
  * 看不到未提交的事务数据，测试会误报「管理员不存在」。
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class RevokeRoleTest extends TestCase
 {
     private const ADMIN_CODE = 'revoke_probe';

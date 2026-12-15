@@ -17,6 +17,8 @@ use App\Model\Rbac\SysRoleModel;
 use Hyperf\Context\Context;
 use HyperfTest\Cases\TestCase;
 use Mockery;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 
 /**
  * 覆盖 BaseModel 新增的「取值即校验」方法.
@@ -26,8 +28,9 @@ use Mockery;
  * - 不做事务、缓存失效、状态判断（这些必须留在 Action）
  *
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class BaseModelLookupTest extends TestCase
 {
     protected function setUp(): void

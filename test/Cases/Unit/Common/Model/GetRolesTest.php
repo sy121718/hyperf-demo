@@ -18,6 +18,8 @@ use App\Service\Admin\Permission\GetRoles;
 use Hyperf\Context\Context;
 use Hyperf\DbConnection\Db;
 use HyperfTest\Cases\TestCase;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 
 /**
  * GetRoles 的连库验证.
@@ -26,8 +28,9 @@ use HyperfTest\Cases\TestCase;
  * 这里确认预加载与延迟加载返回的角色集合一致，且不依赖 N+1 查询。
  *
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class GetRolesTest extends TestCase
 {
     protected function setUp(): void

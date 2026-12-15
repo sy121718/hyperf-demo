@@ -17,13 +17,16 @@ use App\Service\Dashboard\Gate;
 use Hyperf\Context\Context;
 use HyperfTest\Cases\TestCase;
 use Mockery;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use Psr\SimpleCache\CacheInterface;
 
 /**
  * Gate 取当前用户权限码，且与权限中间件共用 perm:codes 缓存.
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class GateTest extends TestCase
 {
     protected function tearDown(): void

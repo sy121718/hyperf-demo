@@ -17,13 +17,16 @@ use App\Model\Admin\SysOperationLogModel;
 use App\Service\Ops\OperationLog\GetList;
 use HyperfTest\Cases\TestCase;
 use Mockery;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 
 /**
  * 操作日志：result 由 success/failed 映射成 1/0 后，不能再交给通用 filter
  * 按字符串再比较一次，否则「成功」永远筛不到数据。
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class GetListTest extends TestCase
 {
     protected function tearDown(): void

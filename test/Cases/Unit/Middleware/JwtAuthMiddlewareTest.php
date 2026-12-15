@@ -27,6 +27,8 @@ use Hyperf\HttpServer\Contract\ResponseInterface as HttpResponse;
 use HyperfTest\Cases\TestCase;
 use Mockery;
 use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Psr\SimpleCache\CacheInterface;
@@ -37,8 +39,9 @@ use function Hyperf\Support\env;
 /**
  * JWT 认证中间件：会话缓存、活跃时间落库节流、滑动刷新容错.
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class JwtAuthMiddlewareTest extends TestCase
 {
     /** @var null|array<string, mixed> 最近一次 401 响应体 */

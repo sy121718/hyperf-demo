@@ -17,12 +17,15 @@ use App\Exception\BusinessException;
 use App\Model\CronJob\SysCronJobModel;
 use App\Service\CronJob\Run;
 use Mockery;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use PHPUnit\Framework\TestCase;
 
 /**
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class RunTest extends TestCase
 {
     protected function tearDown(): void

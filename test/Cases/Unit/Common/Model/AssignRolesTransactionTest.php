@@ -19,6 +19,8 @@ use App\Service\Role\AssignRoles;
 use Hyperf\Context\Context;
 use Hyperf\DbConnection\Db;
 use HyperfTest\Cases\TestCase;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use RuntimeException;
 
 /**
@@ -28,8 +30,9 @@ use RuntimeException;
  * 否则会留下「角色被清空」的中间态。
  *
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class AssignRolesTransactionTest extends TestCase
 {
     protected function setUp(): void

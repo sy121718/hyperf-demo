@@ -20,13 +20,16 @@ use Hyperf\Context\Context;
 use HyperfTest\Cases\TestCase;
 use Mockery;
 use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use Psr\SimpleCache\CacheInterface;
 
 /**
  * 菜单树按登录身份走不同缓存 key，写错会导致「超管菜单」和「普通用户菜单」串号.
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class GetMenuTest extends TestCase
 {
     protected function tearDown(): void

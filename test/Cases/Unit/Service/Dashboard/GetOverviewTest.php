@@ -27,6 +27,8 @@ use Hyperf\Database\Model\Builder;
 use HyperfTest\Cases\TestCase;
 use Mockery;
 use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 
 /**
  * 概览接口按权限决定返回哪些卡片.
@@ -34,8 +36,9 @@ use Mockery\MockInterface;
  * 核心约束：没有权限的模块既不返回卡片，也不应该产生任何查询——
  * 否则普通管理员打开首页会触发一堆必然 403 的数据访问。
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class GetOverviewTest extends TestCase
 {
     protected function setUp(): void

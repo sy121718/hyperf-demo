@@ -14,6 +14,7 @@ namespace HyperfTest\Cases\Unit\Dto;
 
 use App\Dto\BaseResponse;
 use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -21,6 +22,7 @@ use PHPUnit\Framework\TestCase;
  * @internal
  */
 #[CoversNothing]
+#[Internal]
 class BaseResponsePickTest extends TestCase
 {
     public function testPicksPlainFields(): void

@@ -25,6 +25,7 @@ use Hyperf\HttpServer\Router\Dispatched;
 use Hyperf\HttpServer\Router\Handler;
 use Mockery;
 use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -34,6 +35,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * @internal
  */
 #[CoversNothing]
+#[Internal]
 class OperationLogMiddlewareTest extends TestCase
 {
     /** @var null|array<string, mixed> 最近一次 RecordOperation::handle 收到的数据 */

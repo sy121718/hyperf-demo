@@ -15,6 +15,8 @@ namespace HyperfTest\Cases\Unit\Common\Model;
 use App\Model\Notify\NoticeModel;
 use Hyperf\Context\Context;
 use HyperfTest\Cases\TestCase;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 
 /**
  * 锁定「有效公告」的口径.
@@ -25,8 +27,9 @@ use HyperfTest\Cases\TestCase;
  * 现统一为 NoticeModel::scopePublished()，本测试锁住 SQL 形态防回退。
  *
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class NoticePublishedScopeTest extends TestCase
 {
     protected function setUp(): void

@@ -36,6 +36,8 @@ use Hyperf\HttpServer\Router\Dispatched;
 use Hyperf\HttpServer\Router\Handler;
 use Hyperf\Validation\ValidationException;
 use Mockery;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Internal;
 use PHPUnit\Framework\TestCase;
 use stdClass;
 use Symfony\Component\Mailer\Exception\TransportException;
@@ -45,8 +47,9 @@ use Symfony\Component\Mime\Email;
 
 /**
  * @internal
- * @coversNothing
  */
+#[Internal]
+#[CoversNothing]
 class EmailTest extends TestCase
 {
     protected function tearDown(): void
