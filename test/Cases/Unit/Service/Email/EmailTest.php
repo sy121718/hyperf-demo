@@ -19,11 +19,13 @@ use App\Exception\BusinessException;
 use App\Model\Notify\EmailSendRecipientModel;
 use App\Model\Notify\EmailSendRecordModel;
 use App\Model\Notify\EmailTemplateModel;
+use App\Service\Email\Send\MailerFactory;
 use App\Service\Email\Send\Send;
 use App\Service\Email\Send\Test as TestSend;
 use App\Service\Email\Template\Create;
 use App\Service\Email\Template\Delete;
 use FastRoute\Dispatcher;
+use Hyperf\Config\Config;
 use Hyperf\Context\Context;
 use Hyperf\Context\RequestContext;
 use Hyperf\Context\ResponseContext;
@@ -36,6 +38,10 @@ use Hyperf\Validation\ValidationException;
 use Mockery;
 use PHPUnit\Framework\TestCase;
 use stdClass;
+use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mailer\Mailer;
+use Symfony\Component\Mailer\Transport\TransportInterface;
+use Symfony\Component\Mime\Email;
 
 /**
  * @internal
@@ -174,7 +180,42 @@ class EmailTest extends TestCase
 
     public function testTestSendSuccess(): void
     {
-        $this->assertTrue((new TestSend())->handle(EmailRequest::fromArray(['to' => 'test@example.com'])));
+        // 真发：捕获 Mailer 收到的邮件，断言收件人与发件人正确
+        $sent = null;
+        $transport = Mockery::mock(TransportInterface::class);
+        $transport->shouldReceive('send')->once()->andReturnUsing(
+            static function (Email $email) use (&$sent): void {
+                $sent = $email;
+            }
+        );
+
+        $mailerFactory = Mockery::mock(MailerFactory::class);
+        $mailerFactory->shouldReceive('create')->andReturn(new Mailer($transport));
+
+        $config = new Config([
+            'email' => ['from_address' => 'noreply@example.com', 'from_name' => '测试'],
+        ]);
+
+        (new TestSend($mailerFactory, $config))->handle(EmailRequest::fromArray(['to' => 'test@example.com']));
+
+        $this->assertInstanceOf(Email::class, $sent);
+        $this->assertSame('test@example.com', $sent->getTo()[0]->getAddress());
+        $this->assertSame('noreply@example.com', $sent->getFrom()[0]->getAddress());
+    }
+
+    public function testTestSendPropagatesTransportFailure(): void
+    {
+        // 发送失败应向上抛出，由全局异常处理器转成 JSON 错误响应
+        $transport = Mockery::mock(TransportInterface::class);
+        $transport->shouldReceive('send')->andThrow(new TransportException('SMTP down'));
+
+        $mailerFactory = Mockery::mock(MailerFactory::class);
+        $mailerFactory->shouldReceive('create')->andReturn(new Mailer($transport));
+
+        $config = new Config(['email' => ['from_address' => '']]);
+
+        $this->expectException(TransportException::class);
+        (new TestSend($mailerFactory, $config))->handle(EmailRequest::fromArray(['to' => 'test@example.com']));
     }
 
     // ==================== 模板创建必填校验 ====================

@@ -9,7 +9,6 @@ declare(strict_types=1);
  * @contact  group@hyperf.io
  * @license  https://github.com/hyperf/hyperf/blob/master/LICENSE
  */
-
 use function Hyperf\Support\env;
 
 return [
@@ -24,4 +23,8 @@ return [
     'from_name' => env('EMAIL_FROM_NAME', '系统通知'),
     // 单次命令最多处理的发送记录数，避免一次占用过久
     'batch_limit' => (int) env('EMAIL_BATCH_LIMIT', 20),
+    // SMTP 连接/读写超时（秒），防止单个连接卡死拖住整批
+    'timeout' => (int) env('EMAIL_TIMEOUT', 30),
+    // 残留在 SENDING 状态超过该秒数的记录视为中断，回收为 PENDING 重试
+    'recover_seconds' => (int) env('EMAIL_RECOVER_SECONDS', 600),
 ];
