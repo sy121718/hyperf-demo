@@ -21,6 +21,7 @@ use Firebase\JWT\ExpiredException;
 use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
 use Hyperf\Context\Context;
+use Hyperf\Contract\StdoutLoggerInterface;
 use Hyperf\HttpServer\Contract\ResponseInterface as HttpResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -34,11 +35,15 @@ use function Hyperf\Support\env;
 
 class JwtAuthMiddleware implements MiddlewareInterface
 {
+    /** last_active_time 落库节流间隔（秒）：会话列表仅展示与排序用，滞后无感 */
+    private const LAST_ACTIVE_TOUCH_INTERVAL = 60;
+
     public function __construct(
         protected HttpResponse $response,
         protected SysAdminModel $adminModel,
         protected SysAdminSessionsModel $sessionModel,
         protected CacheInterface $cache,
+        protected StdoutLoggerInterface $logger,
     ) {
     }
 
@@ -115,8 +120,7 @@ class JwtAuthMiddleware implements MiddlewareInterface
                 return $this->unauthorized('账号已被禁用', 'USER_STATUS_INVALID');
             }
 
-            $this->sessionModel->where('id', $sessionId)
-                ->update(['last_active_time' => millisecond()]);
+            $this->touchLastActive($sessionId);
 
             Context::set('auth_user', $adminArr);
             Context::set('auth_token', $token);
@@ -130,17 +134,45 @@ class JwtAuthMiddleware implements MiddlewareInterface
 
         $response = $handler->handle($request);
 
-        return $this->maybeRefreshToken($response, $payload, $token, $adminArr, $sessionId, $secret, $algo);
+        return $this->maybeRefreshToken($response, $payload, $token, $sessionId, $secret, $algo);
+    }
+
+    /**
+     * 刷新会话最后活跃时间（带落库节流）.
+     *
+     * last_active_time 只用于会话列表的展示与排序，每个请求都写一次库
+     * 不值得：用缓存标记把落库频率压到每会话每分钟最多一次。
+     * 并发下两个请求同时错过节流窗口会各写一次，写入幂等，无正确性问题。
+     *
+     * 写库失败不拒绝请求：认证已通过，活跃时间只是展示字段。
+     */
+    private function touchLastActive(int $sessionId): void
+    {
+        try {
+            $throttleKey = CacheKeys::sessionActiveTouch($sessionId);
+            if ($this->cache->has($throttleKey)) {
+                return;
+            }
+
+            $now = millisecond();
+            $this->cache->set($throttleKey, $now, self::LAST_ACTIVE_TOUCH_INTERVAL);
+            $this->sessionModel->where('id', $sessionId)
+                ->update(['last_active_time' => $now]);
+        } catch (Throwable $e) {
+            $this->logger->warning('会话活跃时间更新失败: ' . $e->getMessage());
+        }
     }
 
     /**
      * 滑动过期：token 剩余时间 < REFRESH_WINDOW 时自动签发新 token.
+     *
+     * 刷新是尽力而为的优化：任何一步失败（库、缓存）都退回原响应，
+     * 不能让一次 Redis/DB 抖动把已经成功的业务响应变成 500。
      */
     private function maybeRefreshToken(
         ResponseInterface $response,
         object $payload,
         string $oldToken,
-        array $adminArr,
         int $sessionId,
         string $secret,
         string $algo,
@@ -152,39 +184,44 @@ class JwtAuthMiddleware implements MiddlewareInterface
             return $response;
         }
 
-        $ttl = (int) env('JWT_TTL', 7200);
-        $now = time();
-        $newPayload = [
-            'sub' => $payload->sub,
-            'iat' => $now,
-            'exp' => $now + $ttl,
-            'username' => $payload->username ?? '',
-        ];
-        $newToken = JWT::encode($newPayload, $secret, $algo);
+        try {
+            $ttl = (int) env('JWT_TTL', 7200);
+            $now = time();
+            $newPayload = [
+                'sub' => $payload->sub,
+                'iat' => $now,
+                'exp' => $now + $ttl,
+                'username' => $payload->username ?? '',
+            ];
+            $newToken = JWT::encode($newPayload, $secret, $algo);
 
-        $expiresTime = (new DateTimeImmutable("+{$ttl} seconds", new DateTimeZone('UTC')))
-            ->format('Y-m-d H:i:s.v');
+            $expiresTime = (new DateTimeImmutable("+{$ttl} seconds", new DateTimeZone('UTC')))
+                ->format('Y-m-d H:i:s.v');
 
-        $this->sessionModel->where('id', $sessionId)->update([
-            'jwt_token' => $newToken,
-            'expires_time' => $expiresTime,
-        ]);
+            $this->sessionModel->where('id', $sessionId)->update([
+                'jwt_token' => $newToken,
+                'expires_time' => $expiresTime,
+            ]);
 
-        $oldCacheKey = CacheKeys::authSession($oldToken);
-        $cachedData = $this->cache->get($oldCacheKey);
-        $this->cache->delete($oldCacheKey);
+            // 先写新缓存再删旧缓存：中途失败时旧 key 仍在，下个请求不至于 401
+            $oldCacheKey = CacheKeys::authSession($oldToken);
+            $cachedData = $this->cache->get($oldCacheKey);
+            if ($cachedData) {
+                $newCacheKey = CacheKeys::authSession($newToken);
+                $this->cache->set($newCacheKey, $cachedData, 300);
+            }
+            $this->cache->delete($oldCacheKey);
 
-        if ($cachedData) {
-            $newCacheKey = CacheKeys::authSession($newToken);
-            $this->cache->set($newCacheKey, $cachedData, 300);
+            Context::set('auth_token', $newToken);
+
+            return $response
+                ->withHeader('Access-Control-Expose-Headers', 'New-Token, New-Token-Expires-In')
+                ->withHeader('New-Token', $newToken)
+                ->withHeader('New-Token-Expires-In', (string) $ttl);
+        } catch (Throwable $e) {
+            $this->logger->warning('JWT 滑动刷新失败，沿用旧 token: ' . $e->getMessage());
+            return $response;
         }
-
-        Context::set('auth_token', $newToken);
-
-        return $response
-            ->withHeader('Access-Control-Expose-Headers', 'New-Token, New-Token-Expires-In')
-            ->withHeader('New-Token', $newToken)
-            ->withHeader('New-Token-Expires-In', (string) $ttl);
     }
 
     private function getTokenFromRequest(ServerRequestInterface $request): ?string

@@ -56,6 +56,9 @@ final class CacheKeys
 
     public const IP_BLACKLIST = 'biz:ip:ban:';
 
+    /** 会话最后活跃时间的落库节流标记（精确 key，带会话 ID 后缀） */
+    public const SESSION_ACTIVE_TOUCH = 'auth:session:active:';
+
     public const CONFIG = 'config:';
 
     // =================== TTL ===================
@@ -96,6 +99,11 @@ final class CacheKeys
     public static function ipBlacklist(string $ip): string
     {
         return self::IP_BLACKLIST . $ip;
+    }
+
+    public static function sessionActiveTouch(int $sessionId): string
+    {
+        return self::SESSION_ACTIVE_TOUCH . $sessionId;
     }
 
     public static function config(string $groupKey): string
