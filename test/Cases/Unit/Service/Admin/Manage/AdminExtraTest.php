@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace HyperfTest\Cases\Unit\Service\Admin\Manage;
 
+use App\Common\CacheKeys;
 use App\Dto\Admin\AdminRequest;
 use App\Exception\BusinessException;
 use App\Model\Admin\SysAdminModel;
@@ -27,6 +28,9 @@ use Hyperf\Database\Model\Builder;
 use Hyperf\Database\Model\Collection;
 use HyperfTest\Cases\TestCase;
 use Mockery;
+use Mockery\MockInterface;
+use Psr\SimpleCache\CacheInterface;
+use stdClass;
 
 /**
  * @internal
@@ -57,7 +61,30 @@ class AdminExtraTest extends TestCase
         $model = Mockery::mock(SysAdminModel::class);
         $model->shouldReceive('findOrNotFound')->with(5, '管理员')->andReturn($admin);
 
-        (new BanAdmin($model))->handle(AdminRequest::fromArray(['id' => 5]));
+        // 封禁应失效该用户活跃会话的缓存快照，否则中间件 300 秒内仍按旧状态放行
+        $cache = $this->cacheMock();
+        $cache->shouldReceive('delete')->once()->with(CacheKeys::authSession('tok-1'));
+        $cache->shouldReceive('delete')->once()->with(CacheKeys::authSession('tok-2'));
+
+        (new BanAdmin($model, $this->pluckTokenSessionsModel(5, ['tok-1', 'tok-2']), $cache))
+            ->handle(AdminRequest::fromArray(['id' => 5]));
+
+        $this->assertSame(0, $admin->status);
+    }
+
+    public function testBanAdminWithoutSessions(): void
+    {
+        $admin = $this->fakeAdmin(['is_admin' => 0]);
+        $admin->shouldReceive('save')->once()->andReturn(true);
+
+        $model = Mockery::mock(SysAdminModel::class);
+        $model->shouldReceive('findOrNotFound')->with(5, '管理员')->andReturn($admin);
+
+        $cache = Mockery::mock(CacheInterface::class);
+        $cache->shouldNotReceive('delete');
+
+        (new BanAdmin($model, $this->pluckTokenSessionsModel(5, []), $cache))
+            ->handle(AdminRequest::fromArray(['id' => 5]));
 
         $this->assertSame(0, $admin->status);
     }
@@ -72,7 +99,8 @@ class AdminExtraTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionCode(404);
 
-        (new BanAdmin($model))->handle(AdminRequest::fromArray(['id' => 999]));
+        (new BanAdmin($model, $this->pluckTokenSessionsModel(5, []), $this->cacheMock()))
+            ->handle(AdminRequest::fromArray(['id' => 999]));
     }
 
     public function testBanAdminZeroId(): void
@@ -84,7 +112,8 @@ class AdminExtraTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionMessage('管理员ID不能为空');
 
-        (new BanAdmin($model))->handle(AdminRequest::fromArray(['id' => 0]));
+        (new BanAdmin($model, $this->pluckTokenSessionsModel(5, []), $this->cacheMock()))
+            ->handle(AdminRequest::fromArray(['id' => 0]));
     }
 
     public function testBanSuperAdminFails(): void
@@ -98,7 +127,8 @@ class AdminExtraTest extends TestCase
         $this->expectExceptionCode(403);
         $this->expectExceptionMessage('超级管理员不能封禁');
 
-        (new BanAdmin($model))->handle(AdminRequest::fromArray(['id' => 1]));
+        (new BanAdmin($model, $this->pluckTokenSessionsModel(5, []), $this->cacheMock()))
+            ->handle(AdminRequest::fromArray(['id' => 1]));
     }
 
     public function testBanAdminMissingId(): void
@@ -109,7 +139,8 @@ class AdminExtraTest extends TestCase
 
         $this->expectException(BusinessException::class);
 
-        (new BanAdmin($model))->handle(AdminRequest::fromArray(['id' => 0]));
+        (new BanAdmin($model, $this->pluckTokenSessionsModel(5, []), $this->cacheMock()))
+            ->handle(AdminRequest::fromArray(['id' => 0]));
     }
 
     // ==================== UnbanAdmin ====================
@@ -161,13 +192,16 @@ class AdminExtraTest extends TestCase
         $model = Mockery::mock(SysAdminModel::class);
         $model->shouldReceive('findOrNotFound')->with(5, '管理员')->andReturn($admin);
 
-        $sessBuilder = Mockery::mock(Builder::class);
-        $sessBuilder->shouldReceive('update')->with(['status' => 0])->once()->andReturn(3);
+        $cache = $this->cacheMock();
+        $cache->shouldReceive('delete')->once()->with(CacheKeys::authSession('tok-a'));
+        $cache->shouldReceive('delete')->once()->with(CacheKeys::authSession('tok-b'));
 
-        $sessModel = Mockery::mock(SysAdminSessionsModel::class);
-        $sessModel->shouldReceive('where')->with('admin_id', 5)->andReturn($sessBuilder);
+        $sessModel = $this->sessionRowsModel(5, [
+            ['id' => 1, 'jwt_token' => 'tok-a'],
+            ['id' => 2, 'jwt_token' => 'tok-b'],
+        ]);
 
-        (new ForceLogout($model, $sessModel))->handle(AdminRequest::fromArray(['admin_id' => 5]));
+        (new ForceLogout($model, $sessModel, $cache))->handle(AdminRequest::fromArray(['admin_id' => 5]));
 
         $this->assertTrue(true);
     }
@@ -179,14 +213,29 @@ class AdminExtraTest extends TestCase
         $model = Mockery::mock(SysAdminModel::class);
         $model->shouldReceive('findOrNotFound')->with(5, '管理员')->andReturn($admin);
 
-        $sessBuilder = Mockery::mock(Builder::class);
-        $sessBuilder->shouldReceive('where')->with('id', 10)->andReturnSelf();
-        $sessBuilder->shouldReceive('update')->with(['status' => 0])->once()->andReturn(1);
+        $cache = $this->cacheMock();
+        $cache->shouldReceive('delete')->once()->with(CacheKeys::authSession('tok-a'));
 
-        $sessModel = Mockery::mock(SysAdminSessionsModel::class);
-        $sessModel->shouldReceive('where')->with('admin_id', 5)->andReturn($sessBuilder);
+        $sessModel = $this->sessionRowsModel(5, [['id' => 10, 'jwt_token' => 'tok-a']], 10);
 
-        (new ForceLogout($model, $sessModel))->handle(AdminRequest::fromArray(['admin_id' => 5, 'session_id' => 10]));
+        (new ForceLogout($model, $sessModel, $cache))->handle(AdminRequest::fromArray(['admin_id' => 5, 'session_id' => 10]));
+
+        $this->assertTrue(true);
+    }
+
+    public function testForceLogoutNoSessions(): void
+    {
+        $admin = $this->fakeAdmin();
+
+        $model = Mockery::mock(SysAdminModel::class);
+        $model->shouldReceive('findOrNotFound')->with(5, '管理员')->andReturn($admin);
+
+        $cache = $this->cacheMock();
+        $cache->shouldNotReceive('delete');
+
+        $sessModel = $this->sessionRowsModel(5, []);
+
+        (new ForceLogout($model, $sessModel, $cache))->handle(AdminRequest::fromArray(['admin_id' => 5]));
 
         $this->assertTrue(true);
     }
@@ -202,7 +251,8 @@ class AdminExtraTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionCode(404);
 
-        (new ForceLogout($model, $sessModel))->handle(AdminRequest::fromArray(['admin_id' => 999]));
+        (new ForceLogout($model, $sessModel, $this->cacheMock()))
+            ->handle(AdminRequest::fromArray(['admin_id' => 999]));
     }
 
     public function testForceLogoutZeroAdminId(): void
@@ -215,7 +265,8 @@ class AdminExtraTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionMessage('管理员ID不能为空');
 
-        (new ForceLogout($model, $sessModel))->handle(AdminRequest::fromArray(['admin_id' => 0]));
+        (new ForceLogout($model, $sessModel, $this->cacheMock()))
+            ->handle(AdminRequest::fromArray(['admin_id' => 0]));
     }
 
     // ==================== ResetFailureCount ====================
@@ -315,14 +366,33 @@ class AdminExtraTest extends TestCase
         $model = Mockery::mock(SysAdminModel::class);
         $model->shouldReceive('findOrNotFound')->with(5, '用户')->andReturn($admin);
 
-        $sessBuilder = Mockery::mock(Builder::class);
-        $sessBuilder->shouldReceive('where')->with('status', 1)->andReturnSelf();
-        $sessBuilder->shouldReceive('update')->with(['status' => 0])->once()->andReturn(2);
+        $cache = $this->cacheMock();
+        $cache->shouldReceive('delete')->once()->with(CacheKeys::authSession('tok-a'));
+        $cache->shouldReceive('delete')->once()->with(CacheKeys::authSession('tok-b'));
 
-        $sessModel = Mockery::mock(SysAdminSessionsModel::class);
-        $sessModel->shouldReceive('where')->with('admin_id', 5)->andReturn($sessBuilder);
+        $sessModel = $this->sessionRowsModel(5, [
+            ['id' => 1, 'jwt_token' => 'tok-a'],
+            ['id' => 2, 'jwt_token' => 'tok-b'],
+        ]);
 
-        (new KickUser($model, $sessModel))->handle(AdminRequest::fromArray(['id' => 5]));
+        (new KickUser($model, $sessModel, $cache))->handle(AdminRequest::fromArray(['id' => 5]));
+
+        $this->assertTrue(true);
+    }
+
+    public function testKickUserNoActiveSessions(): void
+    {
+        $admin = $this->fakeAdmin();
+
+        $model = Mockery::mock(SysAdminModel::class);
+        $model->shouldReceive('findOrNotFound')->with(5, '用户')->andReturn($admin);
+
+        $cache = $this->cacheMock();
+        $cache->shouldNotReceive('delete');
+
+        $sessModel = $this->sessionRowsModel(5, []);
+
+        (new KickUser($model, $sessModel, $cache))->handle(AdminRequest::fromArray(['id' => 5]));
 
         $this->assertTrue(true);
     }
@@ -338,7 +408,7 @@ class AdminExtraTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionCode(404);
 
-        (new KickUser($model, $sessModel))->handle(AdminRequest::fromArray(['id' => 999]));
+        (new KickUser($model, $sessModel, $this->cacheMock()))->handle(AdminRequest::fromArray(['id' => 999]));
     }
 
     public function testKickUserZeroId(): void
@@ -351,7 +421,64 @@ class AdminExtraTest extends TestCase
         $this->expectException(BusinessException::class);
         $this->expectExceptionMessage('用户ID不能为空');
 
-        (new KickUser($model, $sessModel))->handle(AdminRequest::fromArray(['id' => 0]));
+        (new KickUser($model, $sessModel, $this->cacheMock()))->handle(AdminRequest::fromArray(['id' => 0]));
+    }
+
+    private function cacheMock(): MockInterface
+    {
+        return Mockery::mock(CacheInterface::class);
+    }
+
+    /**
+     * BanAdmin 用会话查询 mock：where(admin_id)->where(status,1)->pluck('jwt_token').
+     *
+     * @param array<int, string> $tokens
+     */
+    private function pluckTokenSessionsModel(int $adminId, array $tokens): MockInterface
+    {
+        $builder = Mockery::mock(Builder::class);
+        $builder->shouldReceive('where')->with('status', 1)->andReturnSelf();
+        $builder->shouldReceive('pluck')->with('jwt_token')->andReturn(new Collection(array_values($tokens)));
+
+        $model = Mockery::mock(SysAdminSessionsModel::class);
+        $model->shouldReceive('where')->with('admin_id', $adminId)->andReturn($builder);
+
+        return $model;
+    }
+
+    /**
+     * KickUser / ForceLogout 用会话查询 mock：
+     * where(...)->get(['id','jwt_token']) 取行，whereIn(...)->update 批量置失效.
+     *
+     * @param array<int, array{id: int, jwt_token: string}> $sessions
+     * @param int $sessionId ForceLogout 指定会话时附加的 where('id', ...) 条件
+     */
+    private function sessionRowsModel(int $adminId, array $sessions, int $sessionId = 0): MockInterface
+    {
+        $rows = array_map(static fn (array $s): stdClass => (object) $s, $sessions);
+        $collection = new Collection($rows);
+
+        $builder = Mockery::mock(Builder::class);
+        if ($sessionId > 0) {
+            $builder->shouldReceive('where')->with('id', $sessionId)->andReturnSelf();
+        }
+        // KickUser 的查询链带 status=1 条件；ForceLogout 不带，未调用不报错
+        $builder->shouldReceive('where')->with('status', 1)->andReturnSelf();
+        $builder->shouldReceive('get')->with(['id', 'jwt_token'])->andReturn($collection);
+
+        $model = Mockery::mock(SysAdminSessionsModel::class);
+        $model->shouldReceive('where')->with('admin_id', $adminId)->andReturn($builder);
+
+        if (! empty($rows)) {
+            $updateBuilder = Mockery::mock(Builder::class);
+            $updateBuilder->shouldReceive('update')->with(['status' => 0])->once()->andReturn(count($rows));
+
+            $model->shouldReceive('whereIn')
+                ->with('id', $collection->pluck('id')->all())
+                ->andReturn($updateBuilder);
+        }
+
+        return $model;
     }
 
     /**
