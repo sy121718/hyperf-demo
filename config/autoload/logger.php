@@ -10,6 +10,7 @@ declare(strict_types=1);
  * @license  https://github.com/hyperf/hyperf/blob/master/LICENSE
  */
 use Monolog\Formatter\LineFormatter;
+use Monolog\Handler\RotatingFileHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Level;
 
@@ -39,13 +40,17 @@ return [
             ],
         ],
 
-        // SQL 日志独立成文件，便于单独开关与切割
+        // SQL 日志独立成文件，便于单独开关与切割。
+        // 按天轮转（sql.log-Y-m-d），保留 LOG_SQL_MAX_FILES 天。
+        // 查询统一以 Info 级别写入：级别设到 Info 之上即等于关闭 SQL 日志。
         'sql' => [
             'handler' => [
-                'class' => StreamHandler::class,
+                'class' => RotatingFileHandler::class,
                 'constructor' => [
-                    'stream' => BASE_PATH . '/runtime/logs/sql.log',
-                    'level' => Level::Debug,
+                    'filename' => BASE_PATH . '/runtime/logs/sql.log',
+                    'maxFiles' => (int) env('LOG_SQL_MAX_FILES', 14),
+                    // 取值为 Monolog Level 名（Debug/Info/Notice/Warning/Error/...）
+                    'level' => Level::fromName((string) env('LOG_SQL_LEVEL', 'Debug')),
                 ],
             ],
             'formatter' => [
