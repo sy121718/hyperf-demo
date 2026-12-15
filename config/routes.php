@@ -10,6 +10,7 @@ declare(strict_types=1);
  * @license  https://github.com/hyperf/hyperf/blob/master/LICENSE
  */
 use App\Middleware\JwtAuthMiddleware;
+use App\Middleware\OperationLogMiddleware;
 use App\Middleware\PermissionMiddleware;
 use Hyperf\HttpServer\Router\Router;
 
@@ -166,4 +167,4 @@ Router::addGroup('/api/', function () {
     Router::get('log/operation', 'App\Controller\Ops\LogController@operationLog');
     Router::get('log/my-login', 'App\Controller\Ops\LogController@myLoginLog');
     Router::get('log/my-operation', 'App\Controller\Ops\LogController@myOperationLog');
-}, ['middleware' => [JwtAuthMiddleware::class, PermissionMiddleware::class]]);
+}, ['middleware' => [JwtAuthMiddleware::class, PermissionMiddleware::class, OperationLogMiddleware::class]]);

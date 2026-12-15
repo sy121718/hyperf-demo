@@ -53,6 +53,10 @@ class PermissionMiddleware implements MiddlewareInterface
 
         // 获取接口所需的权限码
         $permCode = $this->getPermCode($httpMethod, $apiPath);
+        if ($permCode) {
+            // 供 OperationLogMiddleware 作为操作日志的 operation 名，避免二次查库
+            Context::set('resolved_perm_code', $permCode);
+        }
         if (! $permCode) {
             return $handler->handle($request);
         }
@@ -71,7 +75,7 @@ class PermissionMiddleware implements MiddlewareInterface
     }
 
     /**
-     * 取用于权限匹配的接口路径.
+     * 取用于权限匹配的路由 pattern（已剥掉正则约束）.
      *
      * 必须用路由 pattern 而不是原始 URI：带参路由（如 /api/admin/info/1）的真实路径
      * 与 sys_permission_dict.api_path 里存的 /api/admin/info/{id} 永远不相等，
@@ -80,8 +84,11 @@ class PermissionMiddleware implements MiddlewareInterface
      *
      * 路由 pattern 带正则约束（/api/admin/info/{id:\d+}），字典里不带，
      * 所以还要剥掉约束部分。
+     *
+     * 公开静态供 OperationLogMiddleware 复用：操作日志的兜底 operation 名
+     * 需要与权限匹配同一种 pattern 形式，按 ID 分组的真实路径会让排行碎片化。
      */
-    private function resolveApiPath(ServerRequestInterface $request): string
+    public static function resolveApiPath(ServerRequestInterface $request): string
     {
         $dispatched = $request->getAttribute(Dispatched::class);
 
