@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 
+import { ErrorBoundary } from "@rbac/ui/components/error-boundary";
 import { queryClient } from "@/lib/query-client";
 import { AppRouter } from "@/router";
 import "@/styles/globals.css";
@@ -13,10 +14,12 @@ if (!container) {
 }
 
 createRoot(container).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <AppRouter />
-      <Toaster position="top-center" richColors />
-    </QueryClientProvider>
-  </StrictMode>,
+  <ErrorBoundary>
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <AppRouter />
+        <Toaster position="top-center" richColors />
+      </QueryClientProvider>
+    </StrictMode>
+  </ErrorBoundary>,
 );
