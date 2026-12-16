@@ -347,11 +347,18 @@ export interface AdminRow {
 - 格式 `模块:动作`，例：`admin:create`、`role:assignMenus`、`notice:unreadCount`。
 - 权限码是后端鉴权的唯一凭据，前端只做展示层隐藏，不做安全边界。
 
-### 6.8 文件上传（现状缺口）
+### 6.8 文件上传
 
-`POST /api/attachment/upload` 当前只接收文件元数据 JSON（`file_name`、`file_path`、`file_size`、`file_type`、`mime_type`、`md5` 等），**不接收 multipart 文件流**。
+两个接口并存，语义不同：
 
-前端上传封装 `uploadFile()` 必须集中在一个地方，等后端补齐真实文件上传后只改这一处。在此之前不要在各页面自行拼接 FormData。
+| 接口 | 入参 | 用途 |
+|------|------|------|
+| `POST /api/attachment/upload` | JSON 元数据（`file_name`、`file_path`、`file_size`、`file_type` 等） | 登记外部已存在的文件，不保存文件流 |
+| `POST /api/attachment/upload-file` | multipart，字段名固定 `file`，可选 `category_id` | 真实上传：文件落盘到服务器 `public/uploads/`，返回 `{ id, file_name, url }` |
+
+真实上传的约束在后端 `config/autoload/attachment.php`：扩展名白名单、单文件大小上限（env `UPLOAD_MAX_SIZE`，默认 10MB）。落盘文件名是内容 MD5 + 白名单扩展名，同内容重复上传复用同一物理文件。上传后的文件通过 `url` 字段直接外链访问（Swoole 静态处理器服务 `/uploads/`）。
+
+前端上传封装集中在 `Admin/src/api/attachment.ts` 的 `uploadAttachmentFile()`，页面不自行拼 FormData。客户端预检（大小、扩展名）只用于减少无效往返，最终判定以后端为准；新增允许的类型时前后端白名单要同步改。
 
 ---
 
@@ -397,25 +404,24 @@ export function getAdminList(params: AdminListParams) {
 - 未登录访问受保护路由：重定向到 `/admin/login?redirect=<encodeURIComponent(当前路径)>`。
 - 登录成功后跳 `redirect` 参数指定的路径，缺省跳 `/admin/dashboard`。
 
-### 8.2 权限数据来源（现状缺口，必须先确认）
+### 8.2 权限数据来源
 
-**目前后端没有「获取当前登录用户权限码」的接口**：
+当前用户权限码的唯一来源是 `GET /api/auth/permissions`（权限码 `auth:permissions`，返回 `{ admin_id, is_admin, permission_codes }`）。
 
-- 登录返回的 `admin_info` 不含权限码；
-- `GET /api/auth/profile` 返回的 `roles` 只有 `id / role_name / role_code`，不含 `permission_codes`；
-- `GET /api/admin/permissions/{id}` 返回 `{ admin_id, admin_code, roles, permission_codes }`，但需要传 id 且需要 `admin:getPermissions` 权限。
-
-在前端落地按钮级权限前，需后端补一个当前用户权限接口（建议 `GET /api/auth/permissions`，复用 `App\Service\Admin\Permission\GetPermissions` 的聚合逻辑）。前端约定只从这一个接口取权限码，封装为：
+前端封装在 `Admin/src/lib/permission.tsx`：
 
 ```ts
-// src/lib/permission.ts
-export function hasPermission(code: string): boolean;
+hasPermission(code: string): boolean;   // 同步读取 store
+usePermission(code: string): boolean;  // 响应式版本
+usePermissionSync(): void;             // 登录后拉取一次写入 store
 ```
 
-在接口补齐前，允许的临时降级：
+约定：
 
-- `is_admin === 1` 视为拥有全部权限；
-- 普通用户以「菜单树 + 接口 403 兜底」为准，不做按钮级隐藏。
+- 权限码登录后由 `usePermissionSync()` 拉一次写进 zustand store，组件渲染期间同步读取，避免请求时序问题；
+- `is_admin === 1` 恒为有权限，不依赖权限码枚举；
+- `GET /api/admin/permissions/{id}` 是给「管理员管理」页查别人权限用的，不要拿它当当前用户权限来源；
+- 登录返回的 `admin_info` 与 `GET /api/auth/profile` 都不含权限码，属刻意设计。
 
 ### 8.3 组件用法
 
@@ -663,7 +669,7 @@ export default defineConfig({
 - 禁止用动态 import 字符串渲染后端下发的组件路径。
 - 禁止把 `is_admin` 之外的权限判断散落在页面里，统一走 `hasPermission()`。
 - 禁止提交 `node_modules`、`dist`、`public` 下的构建产物。
-- 禁止在未确认后端契约前假设接口存在（例如当前的文件上传、当前用户权限码）。
+- 禁止在未确认后端契约前假设接口存在（以 `config/routes.php` 与实际响应为准，不凭记忆或旧文档）。
 
 ---
 

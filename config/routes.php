@@ -111,6 +111,7 @@ Router::addGroup('/api/', function () {
     Router::get('attachment/list', 'App\Controller\System\AttachmentController@list');
     Router::get('attachment/my-list', 'App\Controller\System\AttachmentController@myList');
     Router::post('attachment/upload', 'App\Controller\System\AttachmentController@upload');
+    Router::post('attachment/upload-file', 'App\Controller\System\AttachmentController@uploadFile');
     Router::put('attachment/update/{id:\d+}', 'App\Controller\System\AttachmentController@update');
     Router::delete('attachment/delete/{id:\d+}', 'App\Controller\System\AttachmentController@delete');
 

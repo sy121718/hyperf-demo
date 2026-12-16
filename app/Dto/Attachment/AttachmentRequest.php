@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace App\Dto\Attachment;
 
 use App\Dto\BaseRequestDto;
+use Hyperf\Contract\ConfigInterface;
 
 /**
  * 附件模块请求参数.
@@ -67,6 +68,12 @@ class AttachmentRequest extends BaseRequestDto
                 'category_id' => 'nullable|integer|min:1',
                 'extra_info' => 'nullable|array',
             ],
+            // 真实文件上传（multipart）：文件本身由 file 规则把关，
+            // 扩展名白名单与内容嗅探在 UploadFile Action 里做，错误文案更具体
+            'uploadFile' => [
+                'file' => 'required|file|max:' . $this->maxSizeKb(),
+                'category_id' => 'nullable|integer|min:1',
+            ],
             'update' => [
                 'id' => 'required|integer|min:1',
                 'file_name' => 'nullable|string|max:255',
@@ -97,5 +104,18 @@ class AttachmentRequest extends BaseRequestDto
     protected function virtualFields(): array
     {
         return ['id'];
+    }
+
+    /**
+     * 上传文件大小上限（KB），与 config/autoload/attachment.php 同源.
+     *
+     * file 规则的 max 以 KB 计，配置里存字节，这里做换算；
+     * Action 侧还会按字节复核一次，两处共用同一配置避免漂移。
+     */
+    protected function maxSizeKb(): int
+    {
+        $bytes = (int) container()->get(ConfigInterface::class)->get('attachment.max_size', 10 * 1024 * 1024);
+
+        return max(1, (int) ceil($bytes / 1024));
     }
 }

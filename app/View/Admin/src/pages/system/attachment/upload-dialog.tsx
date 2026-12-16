@@ -1,8 +1,6 @@
-import { useEffect } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { z } from "zod";
+import { FileUp, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@rbac/ui/components/ui/button";
@@ -14,49 +12,50 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@rbac/ui/components/ui/dialog";
-import { Input } from "@rbac/ui/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@rbac/ui/components/ui/select";
 import { SubmitButton } from "@/components/shared/submit-button";
-import { FormField } from "@/components/shared/form-field";
-import { uploadAttachment } from "@/api/attachment";
+import { uploadAttachmentFile } from "@/api/attachment";
 import { queryKeys } from "@/lib/query-keys";
+import { formatFileSize } from "@/lib/format";
 
 /**
- * 登记附件。
+ * 真实文件上传对话框（multipart）。
  *
- * 后端 upload 接口收的是文件元数据 JSON，不是 multipart 文件流
- * （见 app/View/CLAUDE.md 6.8）。所以这里只让用户填元信息，
- * 等后端支持真实上传后再换成文件选择框，改动只落在 api/attachment.ts。
+ * 扩展名白名单与大小上限以后端 config/autoload/attachment.php 为准，
+ * 这里只做提交前的客户端预检，减少一次无谓的往返；
+ * 最终判定仍在后端（PermissionMiddleware 之后的 UploadFile Action）。
  */
-const schema = z.object({
-  file_name: z.string().min(1, "请输入文件名").max(255),
-  file_path: z.string().min(1, "请输入存储路径").max(500),
-  file_size: z.number().int().min(0),
-  file_type: z.string().min(1, "请输入文件类型").max(50),
-  mime_type: z.string().max(100),
-  storage_type: z.string().max(50),
-  url: z.string().max(500),
-  category_id: z.number().int().min(0),
-});
 
-type FormValues = z.infer<typeof schema>;
+/** 与后端 UPLOAD_MAX_SIZE 默认值一致（10MB） */
+const MAX_SIZE_BYTES = 10 * 1024 * 1024;
 
-const DEFAULT_VALUES: FormValues = {
-  file_name: "",
-  file_path: "",
-  file_size: 0,
-  file_type: "document",
-  mime_type: "",
-  storage_type: "local",
-  url: "",
-  category_id: 0,
-};
+/** accept 列表与后端扩展名白名单保持同步 */
+const ACCEPT_EXTENSIONS = [
+  ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp",
+  ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
+  ".csv", ".txt", ".md",
+  ".zip", ".rar", ".7z", ".tar", ".gz",
+  ".mp3", ".wav", ".flac", ".mp4", ".mov", ".avi", ".mkv",
+].join(",");
+
+function validateFile(file: File): string | null {
+  const dot = file.name.lastIndexOf(".");
+  const extension = dot === -1 ? "" : file.name.slice(dot).toLowerCase();
+
+  if (!extension) {
+    return "文件缺少扩展名，无法识别类型";
+  }
+  if (!ACCEPT_EXTENSIONS.includes(extension)) {
+    return `不支持的文件类型：${extension}`;
+  }
+  if (file.size === 0) {
+    return "文件内容为空";
+  }
+  if (file.size > MAX_SIZE_BYTES) {
+    return `文件大小不能超过 ${formatFileSize(MAX_SIZE_BYTES)}`;
+  }
+
+  return null;
+}
 
 export function UploadAttachmentDialog({
   open,
@@ -66,112 +65,127 @@ export function UploadAttachmentDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const queryClient = useQueryClient();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    watch,
-    setValue,
-    formState: { errors },
-  } = useForm<FormValues>({
-    resolver: zodResolver(schema),
-    defaultValues: DEFAULT_VALUES,
-  });
-
-  useEffect(() => {
-    if (open) {
-      reset(DEFAULT_VALUES);
+  const reset = () => {
+    setFile(null);
+    setFileError(null);
+    if (inputRef.current) {
+      inputRef.current.value = "";
     }
-  }, [open, reset]);
+  };
 
   const mutation = useMutation({
-    mutationFn: (values: FormValues) =>
-      uploadAttachment({
-        file_name: values.file_name,
-        file_path: values.file_path,
-        file_size: values.file_size,
-        file_type: values.file_type,
-        mime_type: values.mime_type || undefined,
-        storage_type: values.storage_type || undefined,
-        url: values.url || undefined,
-        category_id: values.category_id > 0 ? values.category_id : undefined,
-      }),
+    mutationFn: (selected: File) => uploadAttachmentFile(selected),
     onSuccess: () => {
-      toast.success("附件已登记");
+      toast.success("文件上传成功");
       void queryClient.invalidateQueries({ queryKey: queryKeys.attachment.all });
       onOpenChange(false);
+      reset();
     },
   });
 
-  const storageType = watch("storage_type");
+  const handleSelect = (selected: File | undefined) => {
+    if (!selected) {
+      return;
+    }
+    const error = validateFile(selected);
+    setFileError(error);
+    setFile(error === null ? selected : null);
+  };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) {
+          reset();
+        }
+        onOpenChange(next);
+      }}
+    >
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>登记附件</DialogTitle>
+          <DialogTitle>上传文件</DialogTitle>
           <DialogDescription>
-            当前接口只记录文件元数据，不会保存文件本身。
+            文件将保存到服务器，单文件最大 {formatFileSize(MAX_SIZE_BYTES)}。
           </DialogDescription>
         </DialogHeader>
 
-        <form className="space-y-3" onSubmit={handleSubmit((values) => mutation.mutate(values))}>
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="文件名" htmlFor="file_name" required error={errors.file_name?.message}>
-              <Input id="file_name" placeholder="合同_2026.pdf" {...register("file_name")} />
-            </FormField>
-            <FormField label="文件类型" htmlFor="file_type" required error={errors.file_type?.message}>
-              <Input id="file_type" placeholder="document" {...register("file_type")} />
-            </FormField>
-          </div>
+        <div className="space-y-3">
+          <input
+            ref={inputRef}
+            type="file"
+            accept={ACCEPT_EXTENSIONS}
+            className="hidden"
+            onChange={(event) => handleSelect(event.target.files?.[0])}
+          />
 
-          <FormField label="存储路径" htmlFor="file_path" required error={errors.file_path?.message}>
-            <Input id="file_path" placeholder="/uploads/2026/11/xxx.pdf" {...register("file_path")} />
-          </FormField>
-
-          <div className="grid grid-cols-3 gap-3">
-            <FormField label="大小（字节）" error={errors.file_size?.message}>
-              <Input type="number" {...register("file_size", { valueAsNumber: true })} />
-            </FormField>
-            <FormField label="分类 ID" hint="0 表示不分类">
-              <Input type="number" {...register("category_id", { valueAsNumber: true })} />
-            </FormField>
-            <FormField label="存储方式">
-              <Select
-                value={storageType}
-                onValueChange={(value) => setValue("storage_type", value)}
+          {file === null ? (
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              className="flex w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border px-4 py-10 text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+            >
+              <FileUp className="size-8" />
+              <span className="text-sm">点击选择文件</span>
+              <span className="text-xs">支持图片、文档、压缩包与音视频</span>
+            </button>
+          ) : (
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-4 py-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium">{file.name}</p>
+                <p className="text-xs text-muted-foreground">
+                  {formatFileSize(file.size)}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                title="重新选择"
+                onClick={() => {
+                  reset();
+                  inputRef.current?.click();
+                }}
               >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="local">本地</SelectItem>
-                  <SelectItem value="oss">对象存储</SelectItem>
-                  <SelectItem value="cos">COS</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-          </div>
+                <X />
+              </Button>
+            </div>
+          )}
 
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="MIME" htmlFor="mime_type" error={errors.mime_type?.message}>
-              <Input id="mime_type" placeholder="application/pdf" {...register("mime_type")} />
-            </FormField>
-            <FormField label="访问地址" htmlFor="url" error={errors.url?.message}>
-              <Input id="url" placeholder="https://..." {...register("url")} />
-            </FormField>
-          </div>
+          {fileError !== null ? (
+            <p className="text-sm text-destructive">{fileError}</p>
+          ) : null}
+        </div>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              取消
-            </Button>
-            <SubmitButton type="submit" pending={mutation.isPending}>
-              {"登记"}
-            </SubmitButton>
-          </DialogFooter>
-        </form>
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              reset();
+              onOpenChange(false);
+            }}
+          >
+            取消
+          </Button>
+          <SubmitButton
+            type="button"
+            disabled={file === null}
+            pending={mutation.isPending}
+            pendingText="上传中"
+            onClick={() => {
+              if (file !== null) {
+                mutation.mutate(file);
+              }
+            }}
+          >
+            上传
+          </SubmitButton>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

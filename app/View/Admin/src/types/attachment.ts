@@ -22,10 +22,9 @@ export interface AttachmentSaved {
 }
 
 /**
- * 上传请求体。
+ * 元数据登记请求体（POST /attachment/upload，不传文件流）。
  *
- * 后端目前只接收文件元数据，不收 multipart 文件流（见 app/View/CLAUDE.md 6.8），
- * 所以前端也按 JSON 提交；等后端支持真实上传后只改 api/attachment.ts 一处。
+ * 真实文件上传走 uploadAttachmentFile()，见 api/attachment.ts。
  */
 export interface AttachmentUploadPayload {
   file_name: string;

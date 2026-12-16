@@ -20,15 +20,18 @@ class SysAttachmentModel extends BaseModel
     protected ?string $table = 'sys_attachment';
 
     protected array $fillable = [
-        'category_id', 'file_name', 'file_path', 'file_size', 'file_type',
-        'mime_type', 'storage_type', 'storage_path', 'url', 'md5',
-        'extra_info', 'status', 'create_by', 'update_by',
+        'category_id', 'file_name', 'original_name', 'file_path', 'file_size',
+        'file_type', 'mime_type', 'storage_type', 'storage_path', 'url',
+        'md5', 'sha256', 'width', 'height', 'extra_info',
+        'status', 'create_by', 'update_by',
     ];
 
     protected array $casts = [
         'id' => 'integer',
         'category_id' => 'integer',
         'file_size' => 'integer',
+        'width' => 'integer',
+        'height' => 'integer',
         'status' => 'integer',
         'extra_info' => 'json',
         'create_by' => 'integer',

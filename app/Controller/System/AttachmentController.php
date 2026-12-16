@@ -37,6 +37,15 @@ class AttachmentController extends AbstractController
         return $this->success(AttachmentResponse::saved($result), '上传成功');
     }
 
+    /**
+     * 真实文件上传（multipart，字段名 file），文件落盘并登记.
+     */
+    public function uploadFile(AttachmentRequest $request): array
+    {
+        $result = container()->get(AttachmentAction\UploadFile::class)->handle($request);
+        return $this->success(AttachmentResponse::saved($result), '上传成功');
+    }
+
     public function update(AttachmentRequest $request): array
     {
         $result = container()->get(AttachmentAction\Update::class)->handle($request);

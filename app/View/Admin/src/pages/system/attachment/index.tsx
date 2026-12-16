@@ -28,7 +28,7 @@ import { deleteAttachment, getAttachmentList } from "@/api/attachment";
 import { formatDateTime, formatFileSize } from "@/lib/format";
 import { useListState } from "@/lib/list";
 import { queryKeys } from "@/lib/query-keys";
-import { usePermission } from "@/lib/permission";
+import { useAnyPermission, usePermission } from "@/lib/permission";
 import { useResponsiveList } from "@/lib/use-responsive-list";
 import type { ListScope } from "@/components/shared/list-scope-tabs";
 import type { AttachmentRow } from "@/types/attachment";
@@ -42,7 +42,9 @@ export default function AttachmentPage() {
   // 全量看 attachment:list，只看自己看 attachment:myList，两个独立权限点
   const canViewAll = usePermission("attachment:list");
   const canViewMine = usePermission("attachment:myList");
-  const canUpload = usePermission("attachment:upload");
+  // 元数据登记（attachment:upload）与文件上传（attachment:uploadFile）是两个接口，
+  // 持有其一即可显示上传入口
+  const canUpload = useAnyPermission(["attachment:upload", "attachment:uploadFile"]);
   const canDelete = usePermission("attachment:delete");
 
   const effectiveScope: ListScope = canViewAll ? scope : "mine";
@@ -90,7 +92,7 @@ export default function AttachmentPage() {
       {canDelete ? (
         <ConfirmDialog
           title="删除附件"
-          description={`确定删除附件「${row.file_name}」吗？数据库记录会被删除，存储文件不受影响。`}
+          description={`确定删除附件「${row.file_name}」吗？数据库记录与服务器上的文件都会一并删除。`}
           destructive
           onConfirm={() => removeMutation.mutateAsync(row.id).then(() => undefined)}
           trigger={
@@ -170,7 +172,7 @@ export default function AttachmentPage() {
   const createButton = canUpload ? (
     <Button onClick={() => setUploadOpen(true)}>
       <Plus />
-      登记附件
+      上传文件
     </Button>
   ) : null;
 
@@ -186,7 +188,7 @@ export default function AttachmentPage() {
     <div className="space-y-4">
       <PageHeader
         title="附件管理"
-        description="后端当前只接收文件元数据，上传不会真正保存文件流。"
+        description="上传的文件保存在服务器磁盘，可直接外链访问。"
       />
 
       <ListToolbar
