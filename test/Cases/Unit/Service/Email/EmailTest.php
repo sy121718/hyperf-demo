@@ -164,6 +164,9 @@ class EmailTest extends TestCase
         $record->id = 7;
 
         $recordModel = Mockery::mock(EmailSendRecordModel::class);
+        // 幂等去重查询：窗口内无重复记录，first 返回 null 后继续创建
+        $recordModel->shouldReceive('where')->times(5)->andReturnSelf();
+        $recordModel->shouldReceive('first')->once()->andReturn(null);
         $recordModel->shouldReceive('create')->once()->withArgs(
             static fn (array $data) => $data['status'] === EmailRecordStatus::PENDING
                 && $data['total_recipients'] === 1
@@ -183,6 +186,32 @@ class EmailTest extends TestCase
             ]));
 
         $this->assertSame(7, $result['record_id']);
+        $this->assertSame(1, $result['recipient_count']);
+    }
+
+    public function testSendDeduplicatesPendingDuplicate(): void
+    {
+        // 双击竞态/重复提交：窗口内已有同内容 PENDING 记录时直接复用，
+        // 不再建记录、不再入队（原记录已在队列里）
+        $existing = new stdClass();
+        $existing->id = 42;
+
+        $recordModel = Mockery::mock(EmailSendRecordModel::class);
+        $recordModel->shouldReceive('where')->times(5)->andReturnSelf();
+        $recordModel->shouldReceive('first')->once()->andReturn($existing);
+        $recordModel->shouldNotReceive('create');
+
+        $recipientModel = Mockery::mock(EmailSendRecipientModel::class);
+        $recipientModel->shouldNotReceive('insert');
+
+        $result = (new Send($recordModel, $recipientModel, $this->queueFactory(), $this->logger()))
+            ->handle(EmailRequest::fromArray([
+                'subject' => '测试',
+                'content' => '内容',
+                'to' => 'a@example.com',
+            ]));
+
+        $this->assertSame(42, $result['record_id']);
         $this->assertSame(1, $result['recipient_count']);
     }
 

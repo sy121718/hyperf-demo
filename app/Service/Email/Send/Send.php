@@ -25,6 +25,9 @@ use Throwable;
 
 class Send
 {
+    /** 幂等去重窗口（秒）：窗口内同内容 PENDING 记录视为重复提交 */
+    private const DEDUP_WINDOW_SECONDS = 60;
+
     public function __construct(
         protected EmailSendRecordModel $recordModel,
         protected EmailSendRecipientModel $recipientModel,
@@ -37,6 +40,25 @@ class Send
     {
         $toList = $request->recipients();
         empty($toList) && paramError('收件人不能为空');
+
+        // 幂等防重：按钮 pending 禁用前双击竞态、或响应慢时重复提交，
+        // 会创建两条记录、收件人收到两封。窗口内已有同主题同正文同收件人
+        // 数的 PENDING 记录时直接复用；已发出（非 PENDING）的不动，
+        // 保证「再发一次相同内容」仍然有效。毫秒级并发竞态不在本窗口覆盖范围
+        $existing = $this->recordModel
+            ->where('status', EmailRecordStatus::PENDING)
+            ->where('subject', (string) $request->subject)
+            ->where('content', (string) $request->content)
+            ->where('total_recipients', count($toList))
+            ->where('create_time', '>=', date('Y-m-d H:i:s.v', time() - self::DEDUP_WINDOW_SECONDS))
+            ->first();
+
+        if ($existing !== null) {
+            return [
+                'record_id' => (int) $existing->id,
+                'recipient_count' => count($toList),
+            ];
+        }
 
         Db::beginTransaction();
         try {
