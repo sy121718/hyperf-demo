@@ -67,6 +67,9 @@ class AppExceptionHandler extends ExceptionHandler
             $httpStatus = $code = 429;
             $message = '请求过于频繁，请稍后再试';
         } else {
+            // 未捕获异常：真实 500，与 body.code 口径一致（E 轮遗漏，
+            // 冒烟时发现 HTTP 200 + body 500 会让按状态码分支的客户端误判）
+            $httpStatus = 500;
             $this->logger->error(sprintf('%s[%s] in %s', $throwable->getMessage(), $throwable->getLine(), $throwable->getFile()));
             $this->logger->error($throwable->getTraceAsString());
         }
