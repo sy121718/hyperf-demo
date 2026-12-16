@@ -9,7 +9,7 @@
 
 两个站点共用一套 shadcn/ui 组件，但**依赖、构建、部署产物完全隔离**。
 
-> 本规范优先于根目录 `CLAUDE.md` 中的技术栈描述。根文档写的是 Vue，实际以本文件的 React 为准。
+> 前端技术栈细节以本文件为准；根目录 `CLAUDE.md` 的技术栈行已同步指向本规范。
 
 ---
 
@@ -650,7 +650,7 @@ export default defineConfig({
 | `.php-cs-fixer.php` | Finder 增加 `->exclude('node_modules')`、`->exclude('app/View')` | 现有 Finder 只默认排除 `vendor`，会进入 `app/View/node_modules` 找 `*.php`。pnpm 的包目录是软链、Finder 默认不跟随，所以不会失控，但每次 `composer cs-fix` 仍会多遍历一层，且一旦有依赖自带 `.php` 文件就会被纳入格式化 |
 | `config/autoload/server.php` | 增加 `document_root` 与 `enable_static_handler` | 托管前端产物 |
 | `config/routes.php` | 移除根路径 `/` 返回 JSON 的路由 | 让位给前台 |
-| `CLAUDE.md`（根） | 技术栈 Vue 改为 React | 消除文档冲突 |
+| `CLAUDE.md`（根） | 技术栈 Vue 改为 React（已完成） | 消除文档冲突 |
 
 `app/` 在 Composer PSR-4 下是 `App\` 命名空间根，前端源码不含 `.php`，不影响自动加载。Hyperf 注解扫描会对 `app` 目录做 `*.php` 遍历，但 pnpm 的布局使其成本可控：`.pnpm` 虚拟仓库位于 `app/View/node_modules/.pnpm`（点目录，Symfony Finder 默认忽略），各包自己的 `node_modules` 里只有符号链接（Finder 默认不跟随），因此不会把依赖树扫一遍。前提是**不要把 `node-linker` 改成 `hoisted`**——那会把真实依赖摊平进 `node_modules`，扫描成本立刻上升。
 

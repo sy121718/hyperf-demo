@@ -2,8 +2,9 @@
 
 ## 项目概述
 
-**技术栈**: Hyperf 3.2 + PHP 8.5 + Swoole 6.2 + MySQL + JWT + Vue
+**技术栈**: Hyperf 3.2 + PHP 8.5 + Swoole 6.2 + MySQL + JWT + React 19（Vite + Tailwind 4 + shadcn/ui）
 **数据库**: `hyper`
+**前端规范**: 以 `app/View/CLAUDE.md` 为准（pnpm workspace：Admin / Index / Shared 三包）
 
 ## 核心规范
 
