@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  COMPOSER_NO_INTERACTION: "1"
+
+jobs:
+  backend:
+    name: 后端(测试 + 静态分析 + 代码风格)
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: hyper
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          # 与本地开发环境对齐:PHP 8.5 + Swoole 6 + redis 扩展
+          php-version: "8.5"
+          extensions: swoole, redis, pdo_mysql
+          coverage: none
+
+      - name: 生成 .env
+        run: |
+          cp .env.example .env
+          sed -i "s/^JWT_SECRET=.*/JWT_SECRET=ci-test-secret-not-for-production/" .env
+
+      - name: 安装 PHP 依赖
+        run: composer install --prefer-dist --no-progress
+
+      # 空库从头跑一遍迁移,顺带验证 migrate 命令本身
+      - name: 初始化数据库
+        run: php bin/hyperf.php migrate
+
+      - name: 单元测试
+        run: composer test
+
+      - name: PHPStan 静态分析
+        run: composer analyse
+
+      - name: 代码风格检查
+        run: vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.php --dry-run --diff
+
+  frontend:
+    name: 前端(typecheck + lint + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app/View
+    steps:
+      - uses: actions/checkout@v4
+
+      # 版本与 app/View/package.json 的 packageManager 字段保持一致
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: app/View/pnpm-lock.yaml
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 类型检查
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: 构建(Index 先于 Admin,根脚本已保证顺序)
+        run: pnpm build
