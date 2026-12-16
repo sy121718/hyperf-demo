@@ -31,9 +31,9 @@ class FrontendMiddleware implements MiddlewareInterface
     {
         $path = rawurldecode($request->getUri()->getPath());
 
-        // API、构建工具、隐藏文件及缺失资源不能被 SPA 首页掩盖。
+        // API、健康检查、构建工具、隐藏文件及缺失资源不能被 SPA 首页掩盖。
         if (! in_array($request->getMethod(), ['GET', 'HEAD'], true)
-            || preg_match('~^/(?:api|assets|dist)(?:/|$)|^/admin/assets(?:/|$)|(?:^|/)\.~', $path)
+            || preg_match('~^/(?:api|assets|dist|health)(?:/|$)|^/admin/assets(?:/|$)|(?:^|/)\.~', $path)
             || (pathinfo($path, PATHINFO_EXTENSION) !== '' && ! in_array($path, ['/index.html', '/admin/index.html'], true))) {
             return $handler->handle($request);
         }

@@ -19,6 +19,9 @@ Router::get('/favicon.ico', function () {
     return '';
 });
 
+// 健康检查：公开路由，不挂认证与黑名单——探针/负载均衡不应被拦截
+Router::get('/health', 'App\Controller\Ops\HealthController@check');
+
 // ==================== 公开路由（无需认证） ====================
 // 封禁 IP 连登录都要拦，故黑名单检查放在最前
 Router::addGroup('/api/', function () {
