@@ -64,6 +64,45 @@ class LoginTest extends TestCase
         $this->assertCount(4, $result);
     }
 
+    /**
+     * 成本低于当前标准的旧哈希，登录成功即透明升级.
+     */
+    public function testOldHashIsRehashedOnLogin(): void
+    {
+        // 显式成本 10 的旧哈希（与库内历史 admin 哈希同档）
+        $admin = $this->fakeAdmin(['password' => password_hash('admin123', PASSWORD_BCRYPT, ['cost' => 10])]);
+        $before = (string) $admin->password;
+        $this->assertSame(10, password_get_info($before)['options']['cost']);
+
+        $model = Mockery::mock(SysAdminModel::class);
+        $this->mockFind($model, $admin);
+
+        $action = $this->buildAction(adminModel: $model);
+        $action->handle(LoginRequest::fromArray(['username' => 'admin', 'password' => 'admin123']));
+
+        $after = (string) $admin->password;
+        $this->assertNotSame($before, $after, '旧哈希应被重哈希');
+        $this->assertSame(PASSWORD_HASH_COST, password_get_info($after)['options']['cost']);
+        $this->assertTrue(password_verify('admin123', $after), '升级后的哈希仍应可验证');
+    }
+
+    /**
+     * 已是当前成本的哈希不应重复重哈希.
+     */
+    public function testCurrentCostHashIsNotRehashed(): void
+    {
+        $admin = $this->fakeAdmin(['password' => hashPassword('admin123')]);
+        $before = (string) $admin->password;
+
+        $model = Mockery::mock(SysAdminModel::class);
+        $this->mockFind($model, $admin);
+
+        $action = $this->buildAction(adminModel: $model);
+        $action->handle(LoginRequest::fromArray(['username' => 'admin', 'password' => 'admin123']));
+
+        $this->assertSame($before, (string) $admin->password, '达标哈希不应变动');
+    }
+
     public function testLoginSuccessTokenIsBearerType(): void
     {
         $admin = $this->fakeAdmin();

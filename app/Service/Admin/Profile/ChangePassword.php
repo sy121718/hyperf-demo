@@ -39,7 +39,7 @@ class ChangePassword
             (string) $request->old_password,
         );
 
-        $admin->password = password_hash((string) $request->new_password, PASSWORD_DEFAULT);
+        $admin->password = hashPassword((string) $request->new_password);
         $admin->save();
 
         return true;

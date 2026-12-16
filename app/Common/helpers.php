@@ -118,3 +118,22 @@ function clientIp(?ServerRequestInterface $request = null): string
 
     return (string) ($request->getServerParams()['remote_addr'] ?? '0.0.0.0');
 }
+
+/**
+ * 密码哈希成本：新密码与登录透明升级共用同一标准.
+ *
+ * 库内历史哈希混有成本 10 与 12；PHP 各版本默认成本不同
+ * （8.5 起默认为 12），显式钉住 12 保证跨版本一致。
+ * 成本低于该标准的旧哈希在下次登录时由 password_needs_rehash 透明升级。
+ */
+const PASSWORD_HASH_COST = 12;
+
+/**
+ * 按当前标准生成密码哈希（bcrypt，成本 PASSWORD_HASH_COST）.
+ *
+ * 所有写密码的路径必须走本函数，避免各调用点各自传成本导致分叉。
+ */
+function hashPassword(string $plain): string
+{
+    return password_hash($plain, PASSWORD_BCRYPT, ['cost' => PASSWORD_HASH_COST]);
+}

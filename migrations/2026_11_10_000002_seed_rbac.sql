@@ -4,7 +4,7 @@ SET NAMES utf8mb4;
 
 -- 超级管理员：admin / admin123
 INSERT INTO `sys_admin` (`username`,`admin_code`,`password`,`name`,`status`,`is_admin`,`login_failure_count`,`create_by`,`create_time`,`update_by`,`update_time`)
-VALUES ('admin','admin','$2y$10$YjqviMJjIog4y52fHgW6EODDOG797sHla.nUoMwu99w5zi3nKwJI2','超级管理员',1,1,0,0,NOW(3),0,NOW(3))
+VALUES ('admin','admin','$2y$12$pKvh.bH4YNaHDX6jqB1T1ueMwIOWk69IWx6slMStptFhArXmNNzny','超级管理员',1,1,0,0,NOW(3),0,NOW(3))
 ON DUPLICATE KEY UPDATE `password`=VALUES(`password`), `is_admin`=1, `status`=1;
 
 -- 内置角色

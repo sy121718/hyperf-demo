@@ -39,7 +39,7 @@ class Create
         PasswordPolicy::assert((string) $request->password, $username);
 
         $data = $request->toDbArrayFiltered();
-        $data['password'] = password_hash((string) $request->password, PASSWORD_BCRYPT);
+        $data['password'] = hashPassword((string) $request->password);
 
         $admin = null;
         Db::beginTransaction();

@@ -48,7 +48,7 @@ class ResetPassword
 
         PasswordPolicy::assert($newPassword, (string) $admin->username);
 
-        $admin->password = password_hash($newPassword, PASSWORD_BCRYPT);
+        $admin->password = hashPassword($newPassword);
         $admin->save();
     }
 }

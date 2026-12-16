@@ -55,6 +55,12 @@ class Login
         $admin->status !== 1 && paramError('账号已被禁用');
         ! password_verify($password, $admin->password) && $this->registerFailure($admin);
 
+        // 旧哈希透明升级：成本低于当前标准时，登录成功即重哈希，
+        // 由下方 save() 一并落库，无需人工批量迁移
+        if (password_needs_rehash((string) $admin->password, PASSWORD_BCRYPT, ['cost' => PASSWORD_HASH_COST])) {
+            $admin->password = hashPassword($password);
+        }
+
         $ttl = (int) env('JWT_TTL', 7200);
         $now = time();
         $payload = [

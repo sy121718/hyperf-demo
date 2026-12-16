@@ -65,7 +65,7 @@ class Update
                     (string) $request->password,
                     (string) ($request->username ?: $admin->username),
                 );
-                $data['password'] = password_hash((string) $request->password, PASSWORD_BCRYPT);
+                $data['password'] = hashPassword((string) $request->password);
             } else {
                 unset($data['password']);
             }
