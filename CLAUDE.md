@@ -241,10 +241,12 @@ app/
 │   ├── PermissionMiddleware.php   # 按钮级权限验证
 │   ├── CorsMiddleware.php         # 跨域
 │   ├── IpBlacklistMiddleware.php  # IP 黑名单
-│   ├── OperationLogMiddleware.php # 写请求操作日志
+│   ├── OperationLogMiddleware.php # 写请求操作日志（队列异步落库）
 │   ├── SecurityHeadersMiddleware.php # 安全响应头 + CSP
 │   ├── StaticAssetMiddleware.php  # 静态资源直出（带缓存头）
 │   └── FrontendMiddleware.php     # 前端静态资源
+├── Job/                           # 异步队列任务（操作日志写入 / 邮件即发），
+│                                  # 配置见 config/autoload/async_queue.php
 ├── Command/                       # CLI 命令（migrate、邮件队列、日志/会话清理）
 ├── Exception/                     # 异常处理
 │   ├── BusinessException.php      # 业务异常类
@@ -307,8 +309,8 @@ php bin/hyperf.php migrate --baseline
 
 | 任务 | 表达式 | 说明 |
 |------|--------|------|
-| `email:send-pending` | 每分钟 | 消费邮件发送队列 |
-| `log:cleanup` | 每天 03:00 | 清理超保留期的操作/登录日志（`config/autoload/log.php`） |
+| `email:send-pending` | 每分钟 | 邮件发送兜底：Send 落库后已经由异步队列即时触发发送，本 cron 只兜底漏网记录 |
+| `log:cleanup` | 每天 03:00 | 清理超保留期的操作/登录日志（按月分区表，DROP PARTITION，`config/autoload/log.php`） |
 | `session:cleanup` | 每天 03:30 | 置灰过期会话并物理清除超保留期的会话（`config/autoload/session.php`） |
 
 新增任务 = 往表里加一行（推荐配种子迁移），command 为任意 `php bin/hyperf.php` 命令。
