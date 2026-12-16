@@ -37,8 +37,10 @@ return [
         'timeout' => 2,
         // 任务抛异常后的重试间隔
         'retry_seconds' => 5,
-        // 单任务执行超时（秒）
-        'handle_timeout' => 10,
+        // 单任务执行超时（秒）：邮件批任务最长可达
+        // batch_limit × SMTP 超时（20 × 30s 量级），取 10s 会把正常
+        // 长任务推进 timeout 队列；真正卡死由 SENDING 回收兜底
+        'handle_timeout' => 600,
         // 两个消费进程：邮件投递可能卡在 SMTP 上，留一个进程继续消费操作日志
         'processes' => 2,
         'concurrent' => [
