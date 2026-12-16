@@ -240,7 +240,12 @@ app/
 │   ├── JwtAuthMiddleware.php      # JWT 认证 + Session 验证
 │   ├── PermissionMiddleware.php   # 按钮级权限验证
 │   ├── CorsMiddleware.php         # 跨域
+│   ├── IpBlacklistMiddleware.php  # IP 黑名单
+│   ├── OperationLogMiddleware.php # 写请求操作日志
+│   ├── SecurityHeadersMiddleware.php # 安全响应头 + CSP
+│   ├── StaticAssetMiddleware.php  # 静态资源直出（带缓存头）
 │   └── FrontendMiddleware.php     # 前端静态资源
+├── Command/                       # CLI 命令（migrate、邮件队列、日志/会话清理）
 ├── Exception/                     # 异常处理
 │   ├── BusinessException.php      # 业务异常类
 │   └── Handler/AppExceptionHandler.php
@@ -297,6 +302,16 @@ php bin/hyperf.php migrate --baseline
 迁移文件按语句逐条执行（`SqlFileSplitter` 切分，字符串/注释内的分号不会切坏）；
 某文件失败即停且不记录，修复后重跑从它继续。新增迁移文件须可安全执行一次，
 需支持重试的文件自身做幂等（参照 `2026_12_16` 两个迁移的写法）。
+
+**定时任务**（`sys_cron_job` 表，`db-cron-jobs` 每分钟扫描，界面增删改下一分钟生效）：
+
+| 任务 | 表达式 | 说明 |
+|------|--------|------|
+| `email:send-pending` | 每分钟 | 消费邮件发送队列 |
+| `log:cleanup` | 每天 03:00 | 清理超保留期的操作/登录日志（`config/autoload/log.php`） |
+| `session:cleanup` | 每天 03:30 | 置灰过期会话并物理清除超保留期的会话（`config/autoload/session.php`） |
+
+新增任务 = 往表里加一行（推荐配种子迁移），command 为任意 `php bin/hyperf.php` 命令。
 
 > **注意**: 配置修改直接编辑 `.env` 文件
 
