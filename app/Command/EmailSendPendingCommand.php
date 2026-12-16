@@ -12,9 +12,9 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Command\Concerns\ConsoleOutput;
 use App\Service\Email\Send\SendPending;
 use Hyperf\Command\Annotation\AsCommand;
-use Hyperf\Command\Concerns\InteractsWithIO;
 use Hyperf\Contract\ConfigInterface;
 use Throwable;
 
@@ -26,7 +26,7 @@ use Throwable;
 #[AsCommand(signature: 'email:send-pending', description: '发送待处理的邮件记录')]
 class EmailSendPendingCommand
 {
-    use InteractsWithIO;
+    use ConsoleOutput;
 
     public function __construct(
         protected SendPending $sendPending,
@@ -59,22 +59,5 @@ class EmailSendPendingCommand
             $summary['success'],
             $summary['failed'],
         ));
-    }
-
-    /**
-     * 覆盖 trait 实现：PHP 8.5 弃用 null 作数组下标，
-     * 父 trait 的 isset($verbosityMap[$level]) 在 $level 为 null 时触发弃用告警，
-     * 会被全局错误处理器升级成异常导致命令中断。
-     * @param null|mixed $level
-     */
-    protected function parseVerbosity($level = null): int
-    {
-        if (is_int($level)) {
-            return $level;
-        }
-
-        return is_string($level) && isset($this->verbosityMap[$level])
-            ? $this->verbosityMap[$level]
-            : $this->verbosity;
     }
 }

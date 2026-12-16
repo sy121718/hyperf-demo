@@ -286,6 +286,18 @@ DESCRIBE sys_admin;
 SELECT * FROM sys_admin WHERE id = 1;
 ```
 
+**迁移执行**（`migrations/` 目录，`php bin/hyperf.php`）：
+```bash
+# 应用未执行的迁移（按文件名顺序，执行记录存 migration 表）
+php bin/hyperf.php migrate
+
+# 存量库首次收养：表已手工建好时，只登记不执行（跑一次即可）
+php bin/hyperf.php migrate --baseline
+```
+迁移文件按语句逐条执行（`SqlFileSplitter` 切分，字符串/注释内的分号不会切坏）；
+某文件失败即停且不记录，修复后重跑从它继续。新增迁移文件须可安全执行一次，
+需支持重试的文件自身做幂等（参照 `2026_12_16` 两个迁移的写法）。
+
 > **注意**: 配置修改直接编辑 `.env` 文件
 
 ## 执行流程

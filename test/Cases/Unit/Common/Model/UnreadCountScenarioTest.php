@@ -39,6 +39,10 @@ class UnreadCountScenarioTest extends TestCase
         parent::setUp();
         Db::beginTransaction();
 
+        // 种子公告(migrations/2026_12_16_000003 起)也会算进未读数;
+        // 事务内清空,让本用例的夹具成为唯一数据,断言不受种子数据影响。
+        Db::table('notice')->delete();
+
         $this->userId = 900001;
         Context::set('auth_user', ['id' => $this->userId, 'username' => 'unread_probe', 'is_admin' => 0]);
     }
