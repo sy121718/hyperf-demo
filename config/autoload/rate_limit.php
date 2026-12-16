@@ -9,32 +9,24 @@ declare(strict_types=1);
  * @contact  group@hyperf.io
  * @license  https://github.com/hyperf/hyperf/blob/master/LICENSE
  */
-use Hyperf\RateLimit\Storage\RedisStorage;
-
 /*
- * 限流组件全局默认配置.
+ * 接口限流配置.
  *
- * 各路由可用 #[RateLimit] 注解覆盖其中的项；未加注解的切面目标不受影响。
- * 触发限流时抛 RateLimitException，由 AppExceptionHandler 统一返回 429。
+ * 固定窗口计数（Redis INCR + EXPIRE），按 IP + 路径维度限流，
+ * 由 RateLimitMiddleware 消费。分级基线参考 go_wp 项目：
+ * 敏感接口 10 次/分钟（防爆破，与账号锁定互补——锁定只防单个
+ * 账号，换 IP 仍可试，这里按 IP 拦），默认档只拦失控脚本。
+ *
+ * rules 为路径精确匹配；未命中走 default；default 也不存在则不限。
+ * 仅 /api/ 前缀生效，/health、静态资源与前端页面豁免。
  */
 return [
-    // 令牌生成速率（个/秒）
-    'create' => 1,
-    // 每次请求消耗的令牌数
-    'consume' => 1,
-    // 令牌桶容量（允许的突发峰值）
-    'capacity' => 10,
-    // 限流触发后的自定义回调，留空则抛异常
-    'limitCallback' => [],
-    // 桶空时的最长等待时间（秒）
-    'waitTimeout' => 1,
-    'storage' => [
-        'class' => RedisStorage::class,
-        'options' => [
-            'pool' => 'default',
-            // 桶 key 按 IP 隔离，数量随访问来源无限增长；
-            // 每次消耗令牌都会续期，闲置超过 1 天的 key 自动清理
-            'expired_time' => 86400,
-        ],
+    'enabled' => true,
+
+    'rules' => [
+        '/api/auth/login' => ['limit' => 10, 'window' => 60],
+        '/api/auth/change-password' => ['limit' => 10, 'window' => 60],
     ],
+
+    'default' => ['limit' => 120, 'window' => 60],
 ];

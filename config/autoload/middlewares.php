@@ -11,6 +11,7 @@ declare(strict_types=1);
  */
 use App\Middleware\CorsMiddleware;
 use App\Middleware\FrontendMiddleware;
+use App\Middleware\RateLimitMiddleware;
 use App\Middleware\SecurityHeadersMiddleware;
 use App\Middleware\StaticAssetMiddleware;
 use Hyperf\Validation\Middleware\ValidationMiddleware;
@@ -26,5 +27,8 @@ return [
         // 否则 required 等“字段缺失”规则永远不会生效
         ValidationMiddleware::class,
         CorsMiddleware::class,
+        // 最内层：429 响应向外仍会被 Cors 与 SecurityHeaders 包装，
+        // 跨域请求也能拿到完整错误体
+        RateLimitMiddleware::class,
     ],
 ];

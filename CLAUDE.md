@@ -241,6 +241,7 @@ app/
 │   ├── PermissionMiddleware.php   # 按钮级权限验证
 │   ├── CorsMiddleware.php         # 跨域
 │   ├── IpBlacklistMiddleware.php  # IP 黑名单
+│   ├── RateLimitMiddleware.php    # 接口限流（IP+路径固定窗口，config/autoload/rate_limit.php）
 │   ├── OperationLogMiddleware.php # 写请求操作日志（队列异步落库）
 │   ├── SecurityHeadersMiddleware.php # 安全响应头 + CSP
 │   ├── StaticAssetMiddleware.php  # 静态资源直出（带缓存头）
