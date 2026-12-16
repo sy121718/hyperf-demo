@@ -20,6 +20,7 @@ use App\Service\Attachment\GetList;
 use App\Service\Attachment\Upload;
 use Hyperf\Contract\ConfigInterface;
 use Hyperf\Contract\StdoutLoggerInterface;
+use Hyperf\Database\Query\Builder as QueryBuilder;
 use Mockery;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Internal;
@@ -130,6 +131,13 @@ class AttachmentTest extends TestCase
         $model = Mockery::mock(SysAttachmentModel::class);
         $model->shouldReceive('findOrNotFound')->andReturn($attachment);
 
+        // 无其它同路径记录：exists 返回 false，文件应被删除
+        $query = Mockery::mock(QueryBuilder::class);
+        $query->shouldReceive('where')->with('file_path', $relativePath)->andReturnSelf();
+        $query->shouldReceive('where')->with('storage_type', 'local')->andReturnSelf();
+        $query->shouldReceive('exists')->andReturn(false);
+        $model->shouldReceive('where')->with('file_path', $relativePath)->andReturn($query);
+
         $this->makeDelete($model)->handle(AttachmentRequest::fromArray(['id' => 1]));
 
         $this->assertFileDoesNotExist($absolutePath);
@@ -161,6 +169,31 @@ class AttachmentTest extends TestCase
         $model->shouldReceive('findOrNotFound')->andReturn($attachment);
 
         $this->assertTrue($this->makeDelete($model)->handle(AttachmentRequest::fromArray(['id' => 1])));
+    }
+
+    public function testDeleteKeepsFileSharedByOtherRecords(): void
+    {
+        // MD5 去重：同内容上传共享物理文件。删掉一条记录后仍有同路径记录时，
+        // 文件不能 unlink，否则存活记录的图片会 404
+        $relativePath = 'uploads/20261216/shared123.png';
+        $absolutePath = $this->rootDir . '/' . $relativePath;
+        file_put_contents($absolutePath, 'shared-bytes');
+
+        $attachment = $this->mockAttachment('local', $relativePath);
+
+        $model = Mockery::mock(SysAttachmentModel::class);
+        $model->shouldReceive('findOrNotFound')->andReturn($attachment);
+
+        // 删除后仍有一条同路径记录存活：exists 返回 true
+        $query = Mockery::mock(QueryBuilder::class);
+        $query->shouldReceive('where')->with('file_path', $relativePath)->andReturnSelf();
+        $query->shouldReceive('where')->with('storage_type', 'local')->andReturnSelf();
+        $query->shouldReceive('exists')->andReturn(true);
+        $model->shouldReceive('where')->with('file_path', $relativePath)->andReturn($query);
+
+        $this->makeDelete($model)->handle(AttachmentRequest::fromArray(['id' => 1]));
+
+        $this->assertFileExists($absolutePath, '共享文件应保留');
     }
 
     public function testGetListClassExists(): void
