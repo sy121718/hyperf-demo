@@ -55,9 +55,10 @@ class Login
         $admin->status !== 1 && paramError('账号已被禁用');
         ! password_verify($password, $admin->password) && $this->registerFailure($admin);
 
-        // 旧哈希透明升级：成本低于当前标准时，登录成功即重哈希，
+        // 旧哈希透明升级：算法或参数低于当前标准时（库内历史
+        // bcrypt 哈希即属此类），登录成功即重哈希为 Argon2id，
         // 由下方 save() 一并落库，无需人工批量迁移
-        if (password_needs_rehash((string) $admin->password, PASSWORD_BCRYPT, ['cost' => PASSWORD_HASH_COST])) {
+        if (password_needs_rehash((string) $admin->password, PASSWORD_ARGON2ID, PASSWORD_ARGON2_OPTIONS)) {
             $admin->password = hashPassword($password);
         }
 

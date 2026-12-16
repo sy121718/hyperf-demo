@@ -105,7 +105,7 @@ class ResetPasswordTest extends TestCase
 
     // ==================== 3. 密码哈希验证 ====================
 
-    public function testPasswordIsHashedWithBcrypt(): void
+    public function testPasswordIsHashedWithArgon2id(): void
     {
         $target = $this->fakeTarget();
         $model = Mockery::mock(SysAdminModel::class);
@@ -113,7 +113,7 @@ class ResetPasswordTest extends TestCase
 
         $this->buildAction($model)->handle(AdminRequest::fromArray(['admin_id' => 2, 'new_password' => 'test_pass']));
 
-        $this->assertStringStartsWith('$2y$', $target->password);
+        $this->assertStringStartsWith('$argon2id$', $target->password);
     }
 
     public function testPasswordIsNotStoredInPlaintext(): void
@@ -152,7 +152,7 @@ class ResetPasswordTest extends TestCase
         $this->assertTrue(password_verify($special, $target->password));
     }
 
-    public function testMaxBcryptLengthPassword(): void
+    public function testSeventyTwoCharPassword(): void
     {
         $target = $this->fakeTarget();
         $model = Mockery::mock(SysAdminModel::class);
@@ -164,7 +164,7 @@ class ResetPasswordTest extends TestCase
         $this->assertTrue(password_verify($pwd72, $target->password));
     }
 
-    public function testBeyondBcryptLimitPasswordTruncation(): void
+    public function testLongPasswordIsNotTruncated(): void
     {
         $target = $this->fakeTarget();
         $model = Mockery::mock(SysAdminModel::class);
@@ -173,12 +173,14 @@ class ResetPasswordTest extends TestCase
         $pwd73 = str_repeat('A', 72) . 'B';
         $this->buildAction($model)->handle(AdminRequest::fromArray(['admin_id' => 2, 'new_password' => $pwd73]));
 
-        // bcrypt 截断到 72 字节，所以把第 73 字节改了也能验证通过（已知特性）
+        // Argon2id 没有 bcrypt 的 72 字节截断（旧标准已知特性）：
+        // 第 73 字节参与哈希，改掉它应当验证失败
         $pwdSamePrefix = str_repeat('A', 72) . 'C';
-        $this->assertTrue(
+        $this->assertFalse(
             password_verify($pwdSamePrefix, $target->password),
-            'bcrypt 应截断到 72 字节，超出部分被忽略'
+            'Argon2id 不应截断，第 73 字节应参与验证'
         );
+        $this->assertTrue(password_verify($pwd73, $target->password), '完整长密码应验证通过');
     }
 
     public function testSaveIsCalledOnce(): void

@@ -65,14 +65,14 @@ class LoginTest extends TestCase
     }
 
     /**
-     * 成本低于当前标准的旧哈希，登录成功即透明升级.
+     * 算法低于当前标准的旧哈希（bcrypt），登录成功即透明升级为 Argon2id.
      */
     public function testOldHashIsRehashedOnLogin(): void
     {
-        // 显式成本 10 的旧哈希（与库内历史 admin 哈希同档）
-        $admin = $this->fakeAdmin(['password' => password_hash('admin123', PASSWORD_BCRYPT, ['cost' => 10])]);
+        // 库内历史哈希即 bcrypt 档（成本已被旧标准钉在 12）
+        $admin = $this->fakeAdmin(['password' => password_hash('admin123', PASSWORD_BCRYPT, ['cost' => 12])]);
         $before = (string) $admin->password;
-        $this->assertSame(10, password_get_info($before)['options']['cost']);
+        $this->assertSame('bcrypt', password_get_info($before)['algoName']);
 
         $model = Mockery::mock(SysAdminModel::class);
         $this->mockFind($model, $admin);
@@ -82,17 +82,19 @@ class LoginTest extends TestCase
 
         $after = (string) $admin->password;
         $this->assertNotSame($before, $after, '旧哈希应被重哈希');
-        $this->assertSame(PASSWORD_HASH_COST, password_get_info($after)['options']['cost']);
+        $this->assertSame('argon2id', password_get_info($after)['algoName']);
+        $this->assertSame(PASSWORD_ARGON2_OPTIONS, password_get_info($after)['options'], '升级后应采用当前标准参数');
         $this->assertTrue(password_verify('admin123', $after), '升级后的哈希仍应可验证');
     }
 
     /**
-     * 已是当前成本的哈希不应重复重哈希.
+     * 已是当前标准（Argon2id）的哈希不应重复重哈希.
      */
-    public function testCurrentCostHashIsNotRehashed(): void
+    public function testHashAtCurrentStandardIsNotRehashed(): void
     {
         $admin = $this->fakeAdmin(['password' => hashPassword('admin123')]);
         $before = (string) $admin->password;
+        $this->assertSame('argon2id', password_get_info($before)['algoName']);
 
         $model = Mockery::mock(SysAdminModel::class);
         $this->mockFind($model, $admin);

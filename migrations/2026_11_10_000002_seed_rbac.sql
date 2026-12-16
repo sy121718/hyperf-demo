@@ -2,9 +2,9 @@
 -- 由 /tmp/gen_seed.py 从 config/routes.php 生成
 SET NAMES utf8mb4;
 
--- 超级管理员：admin / admin123
+-- 超级管理员：admin / admin123（Argon2id 哈希）
 INSERT INTO `sys_admin` (`username`,`admin_code`,`password`,`name`,`status`,`is_admin`,`login_failure_count`,`create_by`,`create_time`,`update_by`,`update_time`)
-VALUES ('admin','admin','$2y$12$pKvh.bH4YNaHDX6jqB1T1ueMwIOWk69IWx6slMStptFhArXmNNzny','超级管理员',1,1,0,0,NOW(3),0,NOW(3))
+VALUES ('admin','admin','$argon2id$v=19$m=65536,t=4,p=1$2Df8Lse8UTTN1TLzacnRcQ$YDZWO2yhRa8z+KuNrHZNa/BxqAtB1TkO2jRBsOteVHQ','超级管理员',1,1,0,0,NOW(3),0,NOW(3))
 ON DUPLICATE KEY UPDATE `password`=VALUES(`password`), `is_admin`=1, `status`=1;
 
 -- 内置角色

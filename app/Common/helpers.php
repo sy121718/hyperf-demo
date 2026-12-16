@@ -133,20 +133,30 @@ function clientIp(?ServerRequestInterface $request = null): string
 }
 
 /**
- * 密码哈希成本：新密码与登录透明升级共用同一标准.
+ * Argon2id 参数：新密码哈希与登录透明升级共用同一标准.
  *
- * 库内历史哈希混有成本 10 与 12；PHP 各版本默认成本不同
- * （8.5 起默认为 12），显式钉住 12 保证跨版本一致。
- * 成本低于该标准的旧哈希在下次登录时由 password_needs_rehash 透明升级。
+ * 库内历史哈希为 bcrypt；PHP 各版本默认参数不同，显式钉住保证
+ * 跨版本一致。算法或参数低于该标准的旧哈希在下次登录时由
+ * password_needs_rehash 透明升级，无需人工批量迁移。
+ *
+ * threads 取 1：当前 libsodium 构建只支持单线程（显式传其它值
+ * 抛 ValueError），且单机场景下多线程收益有限。
  */
-const PASSWORD_HASH_COST = 12;
+const PASSWORD_ARGON2_MEMORY_COST = 65536;
+const PASSWORD_ARGON2_TIME_COST = 4;
+
+const PASSWORD_ARGON2_OPTIONS = [
+    'memory_cost' => PASSWORD_ARGON2_MEMORY_COST,
+    'time_cost' => PASSWORD_ARGON2_TIME_COST,
+    'threads' => 1,
+];
 
 /**
- * 按当前标准生成密码哈希（bcrypt，成本 PASSWORD_HASH_COST）.
+ * 按当前标准生成密码哈希（Argon2id）.
  *
- * 所有写密码的路径必须走本函数，避免各调用点各自传成本导致分叉。
+ * 所有写密码的路径必须走本函数，避免各调用点各自传参数导致分叉。
  */
 function hashPassword(string $plain): string
 {
-    return password_hash($plain, PASSWORD_BCRYPT, ['cost' => PASSWORD_HASH_COST]);
+    return password_hash($plain, PASSWORD_ARGON2ID, PASSWORD_ARGON2_OPTIONS);
 }
