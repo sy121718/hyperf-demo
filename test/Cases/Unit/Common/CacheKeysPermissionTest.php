@@ -83,7 +83,7 @@ class CacheKeysPermissionTest extends TestCase
     }
 
     /**
-     * 菜单增删改只动 sys_menus，不改变任何人的权限码集合，
+     * 菜单增删改只动 sys_menu，不改变任何人的权限码集合，
      * 因此不该清 PERM_CODES（前缀 SCAN，代价不小且无收益）。
      */
     public function testMenuChangesDoNotFlushPermissionCodes(): void

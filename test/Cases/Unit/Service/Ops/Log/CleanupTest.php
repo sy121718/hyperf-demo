@@ -62,7 +62,7 @@ class CleanupTest extends TestCase
         self::assertSame(2, $result['operation_logs'], '应删除 2 条过期操作日志');
         self::assertSame(1, $result['login_logs'], '应删除 1 条过期登录日志');
 
-        $remainingOperations = Db::table('sys_operation_logs')
+        $remainingOperations = Db::table('sys_operation_log')
             ->whereIn('id', [$oldOperation, $oldOperation2, $freshOperation, $freshOperation2])
             ->pluck('id')
             ->all();
@@ -89,7 +89,7 @@ class CleanupTest extends TestCase
 
         self::assertSame(5, $result['operation_logs'], '分批循环应删完全部 5 条过期行');
 
-        $remaining = Db::table('sys_operation_logs')->whereIn('id', $ids)->count();
+        $remaining = Db::table('sys_operation_log')->whereIn('id', $ids)->count();
         self::assertSame(0, $remaining, '过期行应全部删除');
     }
 
@@ -109,7 +109,7 @@ class CleanupTest extends TestCase
 
     private function insertOperationLog(string $createTime): int
     {
-        return (int) Db::table('sys_operation_logs')->insertGetId([
+        return (int) Db::table('sys_operation_log')->insertGetId([
             'admin_id' => 1,
             'operation' => 'cleanup-probe',
             'api_path' => '/api/probe',

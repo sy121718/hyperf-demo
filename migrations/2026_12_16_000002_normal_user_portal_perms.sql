@@ -28,6 +28,13 @@ SET `permission_codes` = (
 )
 WHERE `role_code` = 'normal_user';
 
+-- 测试账号 tester:新库没有其它迁移会创建它,但下面的绑定引用了它,
+-- 缺这一行外键(fk_admin_role_admin)会判孤儿;存量库已手工建过则跳过
+INSERT INTO `sys_admin` (`admin_code`, `username`, `password`, `name`, `create_by`, `create_time`)
+SELECT 'tester', 'tester', '$2y$12$x3S.gTNGCXo4aTP6iUNfiOsm7FdeFk8o9ptrC3apKJ76.bjxcV.by', '测试账号', 1, UTC_TIMESTAMP(3)
+FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `sys_admin` WHERE `admin_code` = 'tester');
+
 -- 测试账号 tester 绑定 normal_user(幂等:唯一键 uk_admin_role)
 INSERT INTO `sys_admin_role` (`admin_code`, `role_code`, `create_by`, `create_time`)
 VALUES ('tester', 'normal_user', 1, UTC_TIMESTAMP(3))

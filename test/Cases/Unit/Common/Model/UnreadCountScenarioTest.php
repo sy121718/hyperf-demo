@@ -44,6 +44,16 @@ class UnreadCountScenarioTest extends TestCase
         Db::table('notice')->delete();
 
         $this->userId = 900001;
+
+        // fk_notice_read_admin 要求 user_id 在 sys_admin 中存在:
+        // 探针用户随事务创建,回滚即消失,不污染库内账号
+        Db::table('sys_admin')->insert([
+            'id' => $this->userId,
+            'username' => 'unread_probe',
+            'admin_code' => 'unread_probe',
+            'password' => 'probe',
+        ]);
+
         Context::set('auth_user', ['id' => $this->userId, 'username' => 'unread_probe', 'is_admin' => 0]);
     }
 

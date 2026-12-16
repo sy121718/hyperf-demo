@@ -16,7 +16,7 @@ use App\Common\Model\BaseModel;
 
 class SysAdminSessionsModel extends BaseModel
 {
-    protected ?string $table = 'sys_admin_sessions';
+    protected ?string $table = 'sys_admin_session';
 
     protected ?string $dateFormat = 'Y-m-d H:i:s.v';
 

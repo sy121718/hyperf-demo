@@ -21,7 +21,7 @@ class SysMenuModel extends BaseModel
 
     protected const DELETED_AT = 'deleted_time';
 
-    protected ?string $table = 'sys_menus';
+    protected ?string $table = 'sys_menu';
 
     protected ?string $dateFormat = 'Y-m-d H:i:s.v';
 

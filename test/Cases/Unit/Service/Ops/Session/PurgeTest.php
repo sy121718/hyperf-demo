@@ -37,7 +37,7 @@ class PurgeTest extends TestCase
 
         // 事务内清空,让本用例的夹具成为唯一数据:
         // 库里存量会话同样满足过期条件,不清空会混进删除计数
-        Db::table('sys_admin_sessions')->delete();
+        Db::table('sys_admin_session')->delete();
 
         // 缩小批大小,用少量行就能触发多轮分批循环
         container()->get(ConfigInterface::class)->set('session.batch_size', 2);
@@ -63,7 +63,7 @@ class PurgeTest extends TestCase
 
         self::assertSame(1, $purged, '应只清除 1 行超窗口的会话');
 
-        $remaining = Db::table('sys_admin_sessions')->whereIn('id', [$ancient, $recentExpired, $live])->pluck('id')->all();
+        $remaining = Db::table('sys_admin_session')->whereIn('id', [$ancient, $recentExpired, $live])->pluck('id')->all();
         self::assertSame(
             [$recentExpired, $live],
             $remaining,
@@ -83,7 +83,7 @@ class PurgeTest extends TestCase
         $purged = $this->purge()->handle();
 
         self::assertSame(5, $purged, '分批循环应删完全部 5 行超窗口会话');
-        self::assertSame(0, Db::table('sys_admin_sessions')->whereIn('id', $ids)->count(), '超窗口行应全部删除');
+        self::assertSame(0, Db::table('sys_admin_session')->whereIn('id', $ids)->count(), '超窗口行应全部删除');
     }
 
     private function purge(): Purge
@@ -101,7 +101,7 @@ class PurgeTest extends TestCase
 
     private function insertSession(string $expiresTime): int
     {
-        return (int) Db::table('sys_admin_sessions')->insertGetId([
+        return (int) Db::table('sys_admin_session')->insertGetId([
             'admin_id' => 1,
             'jwt_token' => 'purge-probe-' . bin2hex(random_bytes(8)),
             'login_ip' => '127.0.0.1',

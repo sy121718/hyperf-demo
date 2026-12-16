@@ -14,7 +14,7 @@ use function Hyperf\Support\env;
 /*
  * 会话表维护配置.
  *
- * 每次登录新增一行 sys_admin_sessions，过期后仅靠手动端点置灰，
+ * 每次登录新增一行 sys_admin_session，过期后仅靠手动端点置灰，
  * 长期运行会持续膨胀。session:cleanup 命令（sys_cron_job 每日驱动）
  * 先把过期会话置为停用，再物理清除超过清除窗口的行。
  */

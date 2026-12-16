@@ -17,7 +17,7 @@ use App\Model\Rbac\SysMenuModel;
 
 class SysOperationLogModel extends BaseModel
 {
-    protected ?string $table = 'sys_operation_logs';
+    protected ?string $table = 'sys_operation_log';
 
     protected ?string $dateFormat = 'Y-m-d H:i:s.v';
 

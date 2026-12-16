@@ -109,10 +109,10 @@ class NoticeTargetsTest extends TestCase
 
     public function testMissingNoticeIsRejectedBeforeAnyWrite(): void
     {
-        Db::table('notice_target')->insert([
-            ['notice_id' => 88888, 'target_type' => 4, 'target_id' => 66],
-        ]);
-
+        // 加外键前这里会先写一行 notice_id=88888 的"孤儿目标"作为既有数据,
+        // 验证通知校验失败时不会把它删掉。fk_notice_target_notice 之后
+        // 「通知不存在但目标行存在」的状态在库里不可达,夹具改为只验证:
+        // 通知不存在时抛业务异常,且不写入任何新目标行
         try {
             $this->action()->handle(NoticeRequest::fromArray([
                 'id' => 88888,
@@ -125,7 +125,7 @@ class NoticeTargetsTest extends TestCase
         }
 
         $rows = Db::table('notice_target')->where('notice_id', 88888)->get();
-        self::assertCount(1, $rows, '校验失败时不能删掉既有目标');
+        self::assertCount(0, $rows, '校验失败时不应写入目标行');
     }
 
     private function action(): SetTargets
