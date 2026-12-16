@@ -44,7 +44,7 @@ class CreateSession
             'admin_id' => $adminId,
             'device_type' => $this->detectDeviceType($userAgent),
             'device_info' => mb_substr($userAgent, 0, 200),
-            'jwt_token' => $token,
+            'token_hash' => tokenHash($token),
             'login_ip' => $ip,
             'login_time' => $now,
             'last_active_time' => $now,

@@ -36,17 +36,17 @@ class BanAdmin
         // 封禁只改 sys_admin.status，会话保持原状以便解封后恢复；
         // 但要失效会话缓存快照，否则 JwtAuthMiddleware 最长 300 秒
         // 仍按封禁前的 status=1 放行，封禁形同延迟生效
-        $tokens = $this->sessionsModel
+        $hashes = $this->sessionsModel
             ->where('admin_id', $id)
             ->where('status', 1)
-            ->pluck('jwt_token');
+            ->pluck('token_hash');
 
         $admin->status = 0;
         $admin->save();
 
-        foreach ($tokens as $token) {
-            if (! empty($token)) {
-                $this->cache->delete(CacheKeys::authSession($token));
+        foreach ($hashes as $hash) {
+            if (! empty($hash)) {
+                $this->cache->delete(CacheKeys::authSession($hash));
             }
         }
     }

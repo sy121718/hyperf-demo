@@ -68,6 +68,10 @@ class Login
             'iat' => $now,
             'exp' => $now + $ttl,
             'username' => $admin->username,
+            // jti 随机标识本次签发：没有它，同一秒内同 payload 的两次登录
+            // 会得到字节相同的 token，会话行无法区分（存量重复哈希即由此
+            // 而来），也是 token_hash 唯一索引的前提
+            'jti' => bin2hex(random_bytes(16)),
         ];
         $secret = (string) env('JWT_SECRET', '');
         $algo = (string) env('JWT_ALGO', 'HS256');

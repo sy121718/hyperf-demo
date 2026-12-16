@@ -40,8 +40,8 @@ class BatchKickout
 
         $cacheKeys = [];
         foreach ($sessions as $session) {
-            if (! empty($session->jwt_token)) {
-                $cacheKeys[] = CacheKeys::authSession($session->jwt_token);
+            if (! empty($session->token_hash)) {
+                $cacheKeys[] = CacheKeys::authSession($session->token_hash);
             }
         }
 

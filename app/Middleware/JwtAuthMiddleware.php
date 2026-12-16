@@ -60,7 +60,9 @@ class JwtAuthMiddleware implements MiddlewareInterface
             $payload = JWT::decode($token, new Key($secret, $algo));
             $adminId = (int) $payload->sub;
 
-            $cacheKey = CacheKeys::authSession($token);
+            // 缓存 key 由 token 哈希派生：会话表不再存明文，踢出等路径
+            // 从行内 token_hash 派生，两边必须同口径
+            $cacheKey = CacheKeys::authSession(tokenHash($token));
             $cached = $this->cache->get($cacheKey);
 
             if ($cached) {
@@ -74,7 +76,7 @@ class JwtAuthMiddleware implements MiddlewareInterface
                 }
 
                 $session = $this->sessionModel
-                    ->where('jwt_token', $token)
+                    ->where('token_hash', tokenHash($token))
                     ->where('admin_id', $admin->id)
                     ->first();
 
@@ -192,6 +194,9 @@ class JwtAuthMiddleware implements MiddlewareInterface
                 'iat' => $now,
                 'exp' => $now + $ttl,
                 'username' => $payload->username ?? '',
+                // 与登录签发同口径：jti 保证新 token 与旧 token 必然不同，
+                // 否则同秒刷新会签出相同 token，行更新与缓存轮换都失去意义
+                'jti' => bin2hex(random_bytes(16)),
             ];
             $newToken = JWT::encode($newPayload, $secret, $algo);
 
@@ -199,15 +204,15 @@ class JwtAuthMiddleware implements MiddlewareInterface
                 ->format('Y-m-d H:i:s.v');
 
             $this->sessionModel->where('id', $sessionId)->update([
-                'jwt_token' => $newToken,
+                'token_hash' => tokenHash($newToken),
                 'expires_time' => $expiresTime,
             ]);
 
             // 先写新缓存再删旧缓存：中途失败时旧 key 仍在，下个请求不至于 401
-            $oldCacheKey = CacheKeys::authSession($oldToken);
+            $oldCacheKey = CacheKeys::authSession(tokenHash($oldToken));
             $cachedData = $this->cache->get($oldCacheKey);
             if ($cachedData) {
-                $newCacheKey = CacheKeys::authSession($newToken);
+                $newCacheKey = CacheKeys::authSession(tokenHash($newToken));
                 $this->cache->set($newCacheKey, $cachedData, 300);
             }
             $this->cache->delete($oldCacheKey);

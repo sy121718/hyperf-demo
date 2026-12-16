@@ -200,8 +200,8 @@ class AdminExtraTest extends TestCase
         $cache->shouldReceive('delete')->once()->with(CacheKeys::authSession('tok-b'));
 
         $sessModel = $this->sessionRowsModel(5, [
-            ['id' => 1, 'jwt_token' => 'tok-a'],
-            ['id' => 2, 'jwt_token' => 'tok-b'],
+            ['id' => 1, 'token_hash' => 'tok-a'],
+            ['id' => 2, 'token_hash' => 'tok-b'],
         ]);
 
         (new ForceLogout($model, $sessModel, $cache))->handle(AdminRequest::fromArray(['admin_id' => 5]));
@@ -219,7 +219,7 @@ class AdminExtraTest extends TestCase
         $cache = $this->cacheMock();
         $cache->shouldReceive('delete')->once()->with(CacheKeys::authSession('tok-a'));
 
-        $sessModel = $this->sessionRowsModel(5, [['id' => 10, 'jwt_token' => 'tok-a']], 10);
+        $sessModel = $this->sessionRowsModel(5, [['id' => 10, 'token_hash' => 'tok-a']], 10);
 
         (new ForceLogout($model, $sessModel, $cache))->handle(AdminRequest::fromArray(['admin_id' => 5, 'session_id' => 10]));
 
@@ -374,8 +374,8 @@ class AdminExtraTest extends TestCase
         $cache->shouldReceive('delete')->once()->with(CacheKeys::authSession('tok-b'));
 
         $sessModel = $this->sessionRowsModel(5, [
-            ['id' => 1, 'jwt_token' => 'tok-a'],
-            ['id' => 2, 'jwt_token' => 'tok-b'],
+            ['id' => 1, 'token_hash' => 'tok-a'],
+            ['id' => 2, 'token_hash' => 'tok-b'],
         ]);
 
         (new KickUser($model, $sessModel, $cache))->handle(AdminRequest::fromArray(['id' => 5]));
@@ -433,15 +433,15 @@ class AdminExtraTest extends TestCase
     }
 
     /**
-     * BanAdmin 用会话查询 mock：where(admin_id)->where(status,1)->pluck('jwt_token').
+     * BanAdmin 用会话查询 mock：where(admin_id)->where(status,1)->pluck('token_hash').
      *
-     * @param array<int, string> $tokens
+     * @param array<int, string> $hashes
      */
-    private function pluckTokenSessionsModel(int $adminId, array $tokens): MockInterface
+    private function pluckTokenSessionsModel(int $adminId, array $hashes): MockInterface
     {
         $builder = Mockery::mock(Builder::class);
         $builder->shouldReceive('where')->with('status', 1)->andReturnSelf();
-        $builder->shouldReceive('pluck')->with('jwt_token')->andReturn(new Collection(array_values($tokens)));
+        $builder->shouldReceive('pluck')->with('token_hash')->andReturn(new Collection(array_values($hashes)));
 
         $model = Mockery::mock(SysAdminSessionsModel::class);
         $model->shouldReceive('where')->with('admin_id', $adminId)->andReturn($builder);
@@ -451,9 +451,9 @@ class AdminExtraTest extends TestCase
 
     /**
      * KickUser / ForceLogout 用会话查询 mock：
-     * where(...)->get(['id','jwt_token']) 取行，whereIn(...)->update 批量置失效.
+     * where(...)->get(['id','token_hash']) 取行，whereIn(...)->update 批量置失效.
      *
-     * @param array<int, array{id: int, jwt_token: string}> $sessions
+     * @param array<int, array{id: int, token_hash: string}> $sessions
      * @param int $sessionId ForceLogout 指定会话时附加的 where('id', ...) 条件
      */
     private function sessionRowsModel(int $adminId, array $sessions, int $sessionId = 0): MockInterface
@@ -467,7 +467,7 @@ class AdminExtraTest extends TestCase
         }
         // KickUser 的查询链带 status=1 条件；ForceLogout 不带，未调用不报错
         $builder->shouldReceive('where')->with('status', 1)->andReturnSelf();
-        $builder->shouldReceive('get')->with(['id', 'jwt_token'])->andReturn($collection);
+        $builder->shouldReceive('get')->with(['id', 'token_hash'])->andReturn($collection);
 
         $model = Mockery::mock(SysAdminSessionsModel::class);
         $model->shouldReceive('where')->with('admin_id', $adminId)->andReturn($builder);

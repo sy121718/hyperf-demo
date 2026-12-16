@@ -21,7 +21,7 @@ class SysAdminSessionsModel extends BaseModel
     protected ?string $dateFormat = 'Y-m-d H:i:s.v';
 
     protected array $fillable = [
-        'admin_id', 'device_type', 'device_info', 'jwt_token',
+        'admin_id', 'device_type', 'device_info', 'token_hash',
         'login_ip', 'login_time', 'last_active_time', 'expires_time',
         'status', 'create_by',
     ];

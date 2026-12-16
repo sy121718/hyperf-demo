@@ -54,7 +54,7 @@ class CreateSessionTest extends TestCase
 
         $d = $holder->data;
         $this->assertSame(5, $d['admin_id']);
-        $this->assertSame('jwt.token.here', $d['jwt_token']);
+        $this->assertSame(hash('sha256', 'jwt.token.here'), $d['token_hash']);
         $this->assertSame('10.0.0.1', $d['login_ip']);
         $this->assertSame('Chrome/120', $d['device_info']);
         $this->assertSame(1, $d['status']);
@@ -70,7 +70,7 @@ class CreateSessionTest extends TestCase
         ]);
 
         $required = [
-            'admin_id', 'device_type', 'device_info', 'jwt_token',
+            'admin_id', 'device_type', 'device_info', 'token_hash',
             'login_ip', 'login_time', 'last_active_time', 'expires_time',
             'status', 'create_by',
         ];
@@ -246,13 +246,14 @@ class CreateSessionTest extends TestCase
         $this->assertSame('', $holder->data['login_ip']);
     }
 
-    public function testMissingTokenDefaultsToEmpty(): void
+    public function testMissingTokenHashesEmptyString(): void
     {
         [$model, $holder] = $this->buildAndCapture();
 
         (new CreateSession($model))->handle(['admin_id' => 1]);
 
-        $this->assertSame('', $holder->data['jwt_token']);
+        // token 缺失按空字符串处理，落库的是空串的 SHA-256 而非空值
+        $this->assertSame(hash('sha256', ''), $holder->data['token_hash']);
     }
 
     public function testMissingAdminIdDefaultsToZero(): void

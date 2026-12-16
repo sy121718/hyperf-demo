@@ -37,7 +37,7 @@ class KickUser
         $sessions = $this->sessionsModel
             ->where('admin_id', $userId)
             ->where('status', 1)
-            ->get(['id', 'jwt_token']);
+            ->get(['id', 'token_hash']);
 
         if ($sessions->isEmpty()) {
             return;
@@ -46,8 +46,8 @@ class KickUser
         $this->sessionsModel->whereIn('id', $sessions->pluck('id')->all())->update(['status' => 0]);
 
         foreach ($sessions as $session) {
-            if (! empty($session->jwt_token)) {
-                $this->cache->delete(CacheKeys::authSession($session->jwt_token));
+            if (! empty($session->token_hash)) {
+                $this->cache->delete(CacheKeys::authSession($session->token_hash));
             }
         }
     }

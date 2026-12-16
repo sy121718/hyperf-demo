@@ -103,7 +103,7 @@ class PurgeTest extends TestCase
     {
         return (int) Db::table('sys_admin_session')->insertGetId([
             'admin_id' => 1,
-            'jwt_token' => 'purge-probe-' . bin2hex(random_bytes(8)),
+            'token_hash' => hash('sha256', 'purge-probe-' . bin2hex(random_bytes(8))),
             'login_ip' => '127.0.0.1',
             'user_agent' => 'purge-probe',
             'status' => 1,

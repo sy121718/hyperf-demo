@@ -127,13 +127,14 @@ class JwtAuthMiddlewareTest extends TestCase
     public function testRefreshIssuesNewTokenWithinWindow(): void
     {
         $oldToken = $this->token(expOffset: 600);
-        $oldKey = CacheKeys::authSession($oldToken);
+        // 缓存 key 由 token 哈希派生，与中间件口径一致
+        $oldKey = CacheKeys::authSession(tokenHash($oldToken));
 
         $snapshot = $this->snapshot(5);
 
         $builder = Mockery::mock();
         $builder->shouldReceive('update')->once()->with(Mockery::on(
-            static fn (array $data): bool => isset($data['jwt_token']) && isset($data['expires_time'])
+            static fn (array $data): bool => isset($data['token_hash']) && isset($data['expires_time'])
         ))->andReturn(1);
 
         $sessionModel = Mockery::mock(SysAdminSessionsModel::class);
@@ -176,7 +177,7 @@ class JwtAuthMiddlewareTest extends TestCase
         $logger = Mockery::mock(StdoutLoggerInterface::class);
         $logger->shouldReceive('warning')->once();
 
-        $cache = $this->baseCache(throttleHas: true, snapshot: $snapshot, oldKey: CacheKeys::authSession($oldToken));
+        $cache = $this->baseCache(throttleHas: true, snapshot: $snapshot, oldKey: CacheKeys::authSession(tokenHash($oldToken)));
 
         $response = $this->runAuthed(
             $oldToken,

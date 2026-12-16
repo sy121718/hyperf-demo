@@ -37,8 +37,8 @@ class Kickout
         $session->status = 0;
         $session->save();
 
-        if (! empty($session->jwt_token)) {
-            $this->cache->delete(CacheKeys::authSession($session->jwt_token));
+        if (! empty($session->token_hash)) {
+            $this->cache->delete(CacheKeys::authSession($session->token_hash));
         }
 
         return true;

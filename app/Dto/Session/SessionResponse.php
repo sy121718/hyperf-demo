@@ -17,7 +17,7 @@ use App\Dto\BaseResponse;
 /**
  * 在线会话模块响应字段白名单.
  *
- * jwt_token 属于凭据，一律不对外输出。
+ * token_hash 是凭据派生值，一律不对外输出。
  */
 class SessionResponse extends BaseResponse
 {

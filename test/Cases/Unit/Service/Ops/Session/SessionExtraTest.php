@@ -96,9 +96,9 @@ class SessionExtraTest extends TestCase
         $session->shouldReceive('getAttribute')->with('status')->andReturnUsing(function () use (&$status) {
             return $status;
         });
-        $session->shouldReceive('offsetExists')->with('jwt_token')->andReturn(true);
-        $session->shouldReceive('getAttribute')->with('jwt_token')->andReturn('abc123');
-        $session->shouldReceive('offsetGet')->with('jwt_token')->andReturn('abc123');
+        $session->shouldReceive('offsetExists')->with('token_hash')->andReturn(true);
+        $session->shouldReceive('getAttribute')->with('token_hash')->andReturn('abc123');
+        $session->shouldReceive('offsetGet')->with('token_hash')->andReturn('abc123');
         $session->shouldReceive('setAttribute')->with('status', 0)->andReturnUsing(function () use (&$status) {
             $status = 0;
         });
@@ -231,7 +231,7 @@ class SessionExtraTest extends TestCase
         );
     }
 
-    private function makeSession(int $id, int $status, ?string $token): MockInterface&SysAdminSessionsModel
+    private function makeSession(int $id, int $status, ?string $hash): MockInterface&SysAdminSessionsModel
     {
         /** @var MockInterface|SysAdminSessionsModel $session */
         $session = Mockery::mock(SysAdminSessionsModel::class);
@@ -240,10 +240,10 @@ class SessionExtraTest extends TestCase
         $session->shouldReceive('getAttribute')->with('id')->andReturn($id);
         $session->shouldReceive('offsetExists')->with('id')->andReturn(true);
         $session->shouldReceive('offsetGet')->with('id')->andReturn($id);
-        // empty($session->jwt_token) 先走 __isset → offsetExists，命中后才读 getAttribute
-        $session->shouldReceive('offsetExists')->with('jwt_token')->andReturn($token !== null);
-        $session->shouldReceive('getAttribute')->with('jwt_token')->andReturn($token);
-        $session->shouldReceive('offsetGet')->with('jwt_token')->andReturn($token);
+        // empty($session->token_hash) 先走 __isset → offsetExists，命中后才读 getAttribute
+        $session->shouldReceive('offsetExists')->with('token_hash')->andReturn($hash !== null);
+        $session->shouldReceive('getAttribute')->with('token_hash')->andReturn($hash);
+        $session->shouldReceive('offsetGet')->with('token_hash')->andReturn($hash);
 
         return $session;
     }

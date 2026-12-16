@@ -159,7 +159,7 @@ class LogoutTest extends TestCase
         $builder = Mockery::mock(Builder::class);
 
         if ($token !== null) {
-            $builder->shouldReceive('where')->with('jwt_token', $token)->once()->andReturnSelf();
+            $builder->shouldReceive('where')->with('token_hash', tokenHash($token))->once()->andReturnSelf();
         } else {
             $builder->shouldReceive('where')->with('status', 1)->once()->andReturnSelf();
         }

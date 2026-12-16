@@ -31,10 +31,10 @@ class Logout
         if ($token) {
             $this->sessionsModel
                 ->where('admin_id', $adminId)
-                ->where('jwt_token', $token)
+                ->where('token_hash', tokenHash($token))
                 ->update(['status' => 0]);
 
-            CacheKeys::delete(CacheKeys::authSession($token));
+            CacheKeys::delete(CacheKeys::authSession(tokenHash($token)));
         } else {
             $this->sessionsModel
                 ->where('admin_id', $adminId)

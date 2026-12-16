@@ -96,6 +96,19 @@ function millisecond(): string
 }
 
 /**
+ * JWT token 的 SHA-256 哈希（64 位小写十六进制）.
+ *
+ * 会话表只存哈希不存明文：明文 token 随每个请求携带，库泄露等于
+ * 凭据泄露；哈希后库泄露也还原不出 token。会话快照缓存 key 同样
+ * 由哈希派生（CacheKeys::authSession），认证中间件与各踢出路径
+ * 必须走同一口径，否则缓存对不上。
+ */
+function tokenHash(string $token): string
+{
+    return hash('sha256', $token);
+}
+
+/**
  * 获取客户端真实 IP.
  *
  * 反向代理后 remote_addr 是代理 IP，优先取 X-Forwarded-For 首段，
