@@ -9,10 +9,9 @@ declare(strict_types=1);
  * @contact  group@hyperf.io
  * @license  https://github.com/hyperf/hyperf/blob/master/LICENSE
  */
-
 use Hyperf\RateLimit\Storage\RedisStorage;
 
-/**
+/*
  * 限流组件全局默认配置.
  *
  * 各路由可用 #[RateLimit] 注解覆盖其中的项；未加注解的切面目标不受影响。

@@ -238,7 +238,7 @@ class UploadFileTest extends TestCase
 
     private function config(): Config
     {
-        /** @var Config $config */
+        /* @var Config $config */
         return container()->get(ConfigInterface::class);
     }
 
