@@ -311,6 +311,8 @@ php bin/hyperf.php migrate --baseline
 | 任务 | 表达式 | 说明 |
 |------|--------|------|
 | `email:send-pending` | 每分钟 | 邮件发送兜底：Send 落库后已经由异步队列即时触发发送，本 cron 只兜底漏网记录 |
+| `queue:reload` | 每 5 分钟 | 把 failed 队列消息 reload 回 waiting，基础设施恢复后任务续命 |
+| `queue:reload -Q timeout` | 每 5 分钟 | 把 timeout 队列消息 reload 回 waiting，回收崩溃进程遗留的任务 |
 | `log:cleanup` | 每天 03:00 | 清理超保留期的操作/登录日志（按月分区表，DROP PARTITION，`config/autoload/log.php`） |
 | `session:cleanup` | 每天 03:30 | 置灰过期会话并物理清除超保留期的会话（`config/autoload/session.php`） |
 

@@ -25,6 +25,13 @@ use Hyperf\AsyncQueue\Job;
  */
 class SendPendingEmailJob extends Job
 {
+    public function __construct()
+    {
+        // 重试上限钉在任务自身：SMTP/DB 瞬断时重试 2 次；最终失败也无碍——
+        // 邮件记录仍是 PENDING，email:send-pending cron 会兜底补发
+        $this->setMaxAttempts(2);
+    }
+
     public function handle(): void
     {
         container()->get(SendPending::class)->handle();

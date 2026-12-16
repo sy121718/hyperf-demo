@@ -29,6 +29,9 @@ class RecordOperationLogJob extends Job
 {
     public function __construct(public readonly array $payload)
     {
+        // 重试上限钉在任务自身（参考 go_wp 的 MaxRetry 2）：
+        // DB/Redis 瞬断时重试 2 次，仍失败进 failed 队列等 cron reload
+        $this->setMaxAttempts(2);
     }
 
     public function handle(): void
