@@ -614,22 +614,15 @@ export default defineConfig({
 
 ### 11.2 Hyperf 托管
 
-后端 `config/autoload/server.php` 需要开启 Swoole 静态文件处理：
+`config/autoload/server.php` 的 `document_root` 指向 `public`；Swoole 静态直出（`enable_static_handler`）已关闭，静态资源全部走 PHP 中间件，为的是能下发 `Cache-Control`（Swoole 直出发生在 PHP 管线之前，加不了头）。
 
-```php
-'settings' => [
-    // ...
-    'document_root' => BASE_PATH . '/public',
-    'enable_static_handler' => true,
-],
-```
+中间件分工（注册顺序见 `config/autoload/middlewares.php`）：
 
-注意：
+- `SecurityHeadersMiddleware`：最外层，所有响应带安全头（nosniff / X-Frame-Options / Referrer-Policy，HTML 附 CSP）。
+- `StaticAssetMiddleware`：直出 `/assets/`、`/admin/assets/`、`/uploads/`，下发 `Cache-Control: public, max-age=31536000, immutable`——三类文件名都是内容指纹（构建产物带 hash、附件落盘为内容 MD5），改内容必换名。`../` 回溯经 realpath 校验仍须落在前缀目录内，越界与缺失文件交给后续 404 管线。
+- `FrontendMiddleware`：返回两个 SPA 入口（`/index.html`、`/admin/index.html`）并兜底 history 深链接（`/notice/12`、`/admin/system/admin`），下发 `Cache-Control: no-cache`；API、健康检查、点文件不被 SPA 首页掩盖。
 
-- Swoole 静态处理优先于 PHP 路由，因此 `public/` 下不要出现与 API 前缀同名的目录。
-- Swoole 只处理真实存在的文件，SPA 深链接（如 `/admin/system/admin`、`/notice/12`）会落到 404。需要后端加一个 GET 兜底：`/api/*` 之外的请求若文件不存在，则分别返回 `public/index.html` 或 `public/admin/index.html`（保留真实 HTTP 200）。此兜底当前尚未实现，属于后端待办。
-- 现有的 `Router::get('/', fn () => [...])` 与前台占用根路径冲突，前台接入时需移除。
-- Swoole 静态响应不带缓存头。`/assets/*`（带 hash）希望长缓存、`index.html` 必须不缓存，需要在网关层配置或用中间件补 `Cache-Control`；仅靠 Swoole 默认行为不可行。
+新增静态目录时：优先放进上述三个前缀之一；确需第四个前缀，要在 `StaticAssetMiddleware::PREFIX_BASES` 与 MIME 表里同步登记。
 
 ### 11.3 环境变量
 
