@@ -273,15 +273,15 @@ interface ApiResponse<T> {
 }
 ```
 
-**判定成功只看 `body.code === 200`，不能用 HTTP 状态码判断**：
+**成败判定仍看响应体（`body.code` / `body.success`），但失败现在携带真实 HTTP 状态码**：axios 会把非 2xx 路由到错误分支，错误分支从 `error.response.data` 读取 code/message，按同一套规则处理：
 
 | 场景 | HTTP 状态 | body.code | body.data |
 |------|-----------|-----------|-----------|
 | 成功 | 200 | 200 | 业务数据 |
-| 业务异常（参数错误/未登录/无权限） | **200** | 400/401/403/404 | null |
+| 业务异常（参数错误/未登录/无权限） | 400/401/403/404 等（与 body.code 一致） | 400/401/403/404 | null |
 | 参数校验失败 | 422 | 422 | `{ 字段名: [错误信息] }` |
 | 路由不存在 / 方法不允许 | 404 / 405 | 同状态码 | null |
-| 未捕获异常 | 200 | 500 | null |
+| 未捕获异常 | 500 | 500 | null |
 
 ### 6.2 认证
 
@@ -366,7 +366,7 @@ export interface AdminRow {
 
 - 唯一 axios 实例在 `src/lib/http.ts`，**组件、页面、hooks 里禁止直接 import axios**。
 - baseURL 取 `import.meta.env.VITE_API_BASE_URL`，开发环境默认 `/api`，由 Vite proxy 转发到 `http://127.0.0.1:9501`。
-- 响应拦截器职责固定：
+- 响应拦截器职责固定（失败响应携带真实 HTTP 状态码，走 axios 错误分支；错误分支从 `error.response.data` 读取 code/message，按同一套规则处理）：
   1. `body.code === 200` → 返回 `body.data`
   2. `body.code` 为 401 族 → 清 token、跳登录（同 6.2）
   3. `body.code === 422` → 抛出带字段错误的异常，交给表单处理，**不弹全局 toast**
@@ -654,7 +654,7 @@ export default defineConfig({
 - 禁止在 `app/View` 下写 PHP 业务代码。
 - 禁止两个 app 各自安装一份 shadcn 组件（必须共享 `Shared/src/components/ui`）。
 - 禁止组件内直接使用 axios / fetch。
-- 禁止用 HTTP 状态码判断业务成功。
+- 禁止在组件/页面里直接用 HTTP 状态码判断业务成功——拦截器层按状态码分流，业务代码只消费 `body.data` 与抛出的异常。
 - 禁止把接口字段驼峰化后再定义类型。
 - 禁止前端分页。
 - 禁止 `window.confirm` / `alert` / 原生 `prompt`。

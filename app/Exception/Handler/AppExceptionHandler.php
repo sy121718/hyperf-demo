@@ -36,18 +36,23 @@ class AppExceptionHandler extends ExceptionHandler
         $code = 500;
         $message = '服务器内部错误';
         $data = null;
-        // 业务异常的 HTTP 状态仍为 200（前端按 body.code 判定），路由级异常才改真实状态码
+        // 失败一律返回真实 HTTP 状态码：调用方按状态码走错误分支，
+        // 同时仍可从响应体读取 code/message 展示细节，两边口径一致
         $httpStatus = 200;
 
         if ($throwable instanceof BusinessException) {
             $code = $throwable->getCode() ?: 400;
+            // 业务码约定落在 400-599（paramError 已按该口径收敛），
+            // 越界值兜底 500，避免发出非法状态码
+            $httpStatus = $code = ($code >= 400 && $code <= 599) ? $code : 500;
             $message = $throwable->getMessage();
         } elseif ($throwable instanceof ValidationException) {
-            $code = 422;
+            $httpStatus = $code = 422;
             $message = '数据验证失败';
             $data = $throwable->errors();
         } elseif ($throwable instanceof InvalidArgumentException) {
             $code = $throwable->getCode() ?: 400;
+            $httpStatus = $code = ($code >= 400 && $code <= 599) ? $code : 500;
             $message = $throwable->getMessage();
         } elseif ($throwable instanceof HttpException) {
             // 路由未命中 / 方法不允许，需返回真实 HTTP 状态，否则调用方无法区分

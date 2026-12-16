@@ -101,7 +101,7 @@ return $this->success($result, '创建成功');
 // 返回：{ success: true, code: 200, message: "创建成功", data: ... }
 ```
 
-**原则**：成功一律 200，失败当场 `paramError()` 抛出，由全局异常处理器统一捕获返回 JSON。
+**原则**：成功一律 HTTP 200，失败当场 `paramError()` 抛出，由全局异常处理器统一捕获返回 JSON——**HTTP 状态码与 body.code 一致**（业务异常返回真实 4xx/5xx、校验失败 422、未捕获异常 500；认证/黑名单/权限中间件同样返回真实状态码）。
 
 ## 数据库查询规范
 

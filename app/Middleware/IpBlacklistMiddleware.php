@@ -38,12 +38,13 @@ class IpBlacklistMiddleware implements MiddlewareInterface
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         if (CheckIp::isBanned(clientIp($request))) {
+            // 真实 403：调用方按 HTTP 状态走错误分支
             return $this->response->json([
                 'success' => false,
                 'code' => 403,
                 'message' => 'IP 已被封禁，暂时无法访问',
                 'data' => null,
-            ]);
+            ])->withStatus(403);
         }
 
         return $handler->handle($request);

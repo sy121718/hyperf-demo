@@ -31,8 +31,9 @@ use Throwable;
  * - 只记录 POST/PUT/PATCH/DELETE 等写方法，GET/HEAD/OPTIONS 跳过
  * - operation 优先取 PermissionMiddleware 解析后写入 Context 的权限码，
  *   字典没有登记的路由兜底为「METHOD 路由 pattern」
- * - 成败按响应体 success 字段判定（业务异常的 HTTP 状态仍是 200），
- *   失败原因写入 content；控制器抛出的异常在重抛前也会被记录
+ * - 成败按响应体 success 字段判定（失败响应同时携带真实 HTTP 状态码，
+ *   但 body 字段信息更完整，仍为判定依据），失败原因写入 content；
+ *   控制器抛出的异常在重抛前也会被记录
  * - 日志写失败只打告警，不影响业务响应
  */
 class OperationLogMiddleware implements MiddlewareInterface
@@ -72,8 +73,9 @@ class OperationLogMiddleware implements MiddlewareInterface
     /**
      * 判定本次请求成败.
      *
-     * 业务失败经全局异常处理器转换后 HTTP 状态仍是 200，只能看响应体的
-     * success 字段；非 JSON 响应（如文件下载）退化为按状态码判定。
+     * 优先看响应体的 success 字段（携带失败消息，信息比状态码完整）；
+     * 非 JSON 响应（如文件下载）退化为按状态码判定——业务失败现已返回
+     * 真实 HTTP 状态码，该退化路径同样成立。
      *
      * @return array{0: bool, 1: string} [是否成功, 失败消息]
      */

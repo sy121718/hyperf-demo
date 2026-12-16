@@ -162,11 +162,12 @@ class PermissionMiddleware implements MiddlewareInterface
 
     private function forbidden(string $message): ResponseInterface
     {
+        // 真实 403：调用方按 HTTP 状态走错误分支
         return $this->response->json([
             'success' => false,
             'code' => 403,
             'message' => $message,
             'data' => null,
-        ]);
+        ])->withStatus(403);
     }
 }

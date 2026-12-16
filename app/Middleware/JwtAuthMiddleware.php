@@ -242,12 +242,13 @@ class JwtAuthMiddleware implements MiddlewareInterface
 
     private function unauthorized(string $message, string $errorCode = 'UNAUTHORIZED'): ResponseInterface
     {
+        // 真实 401：调用方按 HTTP 状态走错误分支，响应体仍携带 code 与 error_code
         return $this->response->json([
             'success' => false,
             'code' => 401,
             'message' => $message,
             'error_code' => $errorCode,
             'data' => null,
-        ]);
+        ])->withStatus(401);
     }
 }
