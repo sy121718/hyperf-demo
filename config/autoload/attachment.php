@@ -15,8 +15,8 @@ use function Hyperf\Support\env;
  * 附件真实文件上传配置.
  *
  * 文件落盘在 document_root（public/）下的 storage_dir 子目录，
- * 由 Swoole 静态处理器直接对外服务（见 config/autoload/server.php
- * 的 STATIC_HANDLER_LOCATIONS）。
+ * 由 StaticAssetMiddleware 直出（带 Cache-Control；Swoole 静态直出
+ * 已关闭，见 config/autoload/server.php）。
  */
 return [
     // 单文件大小上限（字节），可用 env 覆盖；DTO 校验与 Action 复核共用同一来源
