@@ -4,6 +4,7 @@ import type { ListQuery } from "@/lib/list";
 export const queryKeys = {
   admin: {
     all: ["admin"] as const,
+    allAdmins: ["admin", "all"] as const,
     list: (params: ListQuery) => ["admin", "list", params] as const,
     detail: (id: number) => ["admin", "detail", id] as const,
     roles: (id: number) => ["admin", "roles", id] as const,
@@ -72,5 +73,10 @@ export const queryKeys = {
   },
   cache: {
     modules: ["cache", "modules"] as const,
+  },
+  dataScope: {
+    all: ["data-scope"] as const,
+    list: (params: ListQuery) => ["data-scope", "list", params] as const,
+    tables: ["data-scope", "tables"] as const,
   },
 };

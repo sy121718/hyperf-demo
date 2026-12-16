@@ -221,7 +221,7 @@ app/
 │   └── {模块}/{模块}Request.php / {模块}Response.php
 ├── Service/                       # 业务层（Action 原子化）
 │   ├── Admin/Auth|Manage|Permission|Profile/
-│   ├── Role/ Menu/ Permission/ Dict/ Config/ Cache/ CronJob/
+│   ├── Role/ Menu/ Permission/ Dict/ Config/ Cache/ CronJob/ DataScope/
 │   ├── Attachment/ Notice/ Email/Send|Template/
 │   ├── Ops/LoginLog|OperationLog|Session/
 │   ├── Log/                       # 操作日志记录
@@ -231,7 +231,8 @@ app/
 │   ├── Admin/                     # SysAdminModel, SysAdminRoleModel, SysAdminSessionsModel,
 │   │                              # SysLoginLogModel, SysOperationLogModel
 │   ├── Rbac/                      # SysRoleModel, SysMenuModel, SysPermissionDictModel
-│   ├── System/                    # SysConfigModel, SysDictModel, SysDictItemModel, IpBlacklistModel
+│   ├── System/                    # SysConfigModel, SysDictModel, SysDictItemModel, IpBlacklistModel,
+│   │                              # SysDataScopeRuleModel
 │   ├── Notify/                    # NoticeModel, NoticeTargetModel, NoticeReadModel,
 │   │                              # EmailTemplateModel, EmailSendRecordModel, EmailSendRecipientModel
 │   ├── Attachment/                # SysAttachmentModel, SysFileCategoryModel
@@ -254,7 +255,9 @@ app/
 │   └── Handler/AppExceptionHandler.php
 ├── Common/                        # 公共基础设施
 │   ├── Model/BaseModel.php        # 模型基类（filter/sort/whereAny/findOrNotFound/buildTree）
-│   ├── Utils/                     # 工具类（TreeBuilder、条件解析器、字段唯一性检查）
+│   ├── Model/Scope/               # 行级数据范围（DataScopeScope 全局作用域 + DataScoped 接入 trait）
+│   ├── Utils/                     # 工具类（TreeBuilder、条件解析器、字段唯一性检查、
+│   │                              # DataScope/ 求值器与表单元数据）
 │   ├── CacheKeys.php              # 缓存 key 常量 + flush
 │   └── helpers.php                # 全局辅助函数
 ```
@@ -262,6 +265,19 @@ app/
 **权限存储方式**：角色权限存在 `sys_role.permission_codes`（已配 array cast 的 JSON 列），
 没有 `sys_role_menu` / `sys_menu_permission` 关联表。权限码的统一解析入口是
 `SysAdminModel::permissionCodes()`，菜单过滤与权限中间件都走它。
+
+**行级数据范围（数据权限）**：权限体系第三层——菜单/按钮管功能入口，数据范围管
+表的哪些行能看能改。规则存 `sys_data_scope_rule`（后台「数据范围」页维护），
+由 `DataScopeScope` 全局作用域在查询构建阶段注入 where 条件（读与批量写都覆盖），
+求值逻辑在 `DataScopeResolver`：
+
+- 规则命中 = 角色（role_ids）∧ 管理员（admin_ids）∧ 接口（api_pattern）三维度，
+  各维度留空即不限；多条命中规则 AND 收窄。取值来源 static/self/role_ids。
+- 受控表以 `config/autoload/data_scope.php` 注册表为唯一事实来源；新增受控表 =
+  配置登记 + 对应 Model `use DataScoped`，缺一步不生效。试点：notice、sys_operation_log。
+- 超管（is_admin）与无用户上下文（CLI/队列/cron）不设限；规则加载失败 fail-open + 告警。
+- 规则缓存 `biz:data-scope:rules`，规则 CRUD 即时失效。
+- 唯一性检查（`FieldUniquenessChecker`）走 `newQueryWithoutScopes`，保持全局口径。
 
 ## MCP 工具与环境说明
 

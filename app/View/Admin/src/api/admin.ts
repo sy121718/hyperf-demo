@@ -19,6 +19,11 @@ export function getAdminInfo(id: number) {
   return http.get<AdminDetail>(`/admin/info/${id}`);
 }
 
+/** 全量管理员（下拉选项用，如数据范围规则指定适用管理员） */
+export function getAllAdmins() {
+  return http.get<AdminRow[]>("/admin/all");
+}
+
 export function createAdmin(payload: AdminCreatePayload) {
   return http.post<AdminSaved>("/admin/create", payload);
 }
