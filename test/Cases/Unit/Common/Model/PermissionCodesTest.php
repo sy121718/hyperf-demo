@@ -34,11 +34,24 @@ use PHPUnit\Framework\Attributes\Internal;
 #[CoversNothing]
 class PermissionCodesTest extends TestCase
 {
+    /** 自带夹具:无角色管理员,随事务回滚,不依赖库里既有账号(全新库没有 tester) */
+    private const ADMIN_CODE = 'perm_codes_probe';
+
     protected function setUp(): void
     {
         parent::setUp();
         Context::set('auth_user', ['id' => 1, 'username' => 'tester', 'is_admin' => 1]);
         Db::beginTransaction();
+
+        Db::table('sys_admin')->insert([
+            'username' => self::ADMIN_CODE,
+            'admin_code' => self::ADMIN_CODE,
+            'password' => 'x',
+            'status' => 1,
+            'is_admin' => 0,
+            'login_failure_count' => 0,
+            'create_time' => millisecond(),
+        ]);
     }
 
     protected function tearDown(): void
@@ -50,11 +63,11 @@ class PermissionCodesTest extends TestCase
 
     public function testReturnsEmptyWhenAdminHasNoRoles(): void
     {
-        $model = SysAdminModel::query()->where('admin_code', 'tester')->first();
+        $model = SysAdminModel::query()->where('admin_code', self::ADMIN_CODE)->first();
 
-        self::assertNotNull($model, '测试库缺少 tester 数据');
+        self::assertNotNull($model, '夹具管理员应存在');
         self::assertSame([], $model->permissionCodes());
-        self::assertSame([], SysAdminModel::permissionCodesByAdminCode('tester'));
+        self::assertSame([], SysAdminModel::permissionCodesByAdminCode(self::ADMIN_CODE));
     }
 
     public function testReturnsEmptyForUnknownAdminCode(): void
@@ -72,11 +85,11 @@ class PermissionCodesTest extends TestCase
         ]);
 
         Db::table('sys_admin_role')->insert([
-            ['admin_code' => 'tester', 'role_code' => 'super_admin', 'create_by' => 1],
-            ['admin_code' => 'tester', 'role_code' => 'probe_disabled', 'create_by' => 1],
+            ['admin_code' => self::ADMIN_CODE, 'role_code' => 'super_admin', 'create_by' => 1],
+            ['admin_code' => self::ADMIN_CODE, 'role_code' => 'probe_disabled', 'create_by' => 1],
         ]);
 
-        $codes = SysAdminModel::permissionCodesByAdminCode('tester');
+        $codes = SysAdminModel::permissionCodesByAdminCode(self::ADMIN_CODE);
 
         self::assertContains('admin:all', $codes, '启用角色的权限码应被收集');
         self::assertNotContains('probe:shouldNotAppear', $codes, '停用角色不应参与');
@@ -93,11 +106,11 @@ class PermissionCodesTest extends TestCase
         ]);
 
         Db::table('sys_admin_role')->insert([
-            ['admin_code' => 'tester', 'role_code' => 'super_admin', 'create_by' => 1],
-            ['admin_code' => 'tester', 'role_code' => 'probe_dup', 'create_by' => 1],
+            ['admin_code' => self::ADMIN_CODE, 'role_code' => 'super_admin', 'create_by' => 1],
+            ['admin_code' => self::ADMIN_CODE, 'role_code' => 'probe_dup', 'create_by' => 1],
         ]);
 
-        $codes = SysAdminModel::permissionCodesByAdminCode('tester');
+        $codes = SysAdminModel::permissionCodesByAdminCode(self::ADMIN_CODE);
 
         self::assertSame(count($codes), count(array_unique($codes)), '权限码必须去重');
         self::assertContains('admin:all', $codes);
@@ -106,7 +119,7 @@ class PermissionCodesTest extends TestCase
         $expected = [];
         $raw = Db::table('sys_admin_role as ar')
             ->join('sys_role as r', 'ar.role_code', '=', 'r.role_code')
-            ->where('ar.admin_code', 'tester')
+            ->where('ar.admin_code', self::ADMIN_CODE)
             ->where('r.status', 1)
             ->pluck('r.permission_codes');
 

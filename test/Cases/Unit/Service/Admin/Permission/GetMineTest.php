@@ -34,6 +34,11 @@ class GetMineTest extends TestCase
 {
     private const ADMIN_CODE = 'get_mine_probe';
 
+    /** 探针角色:不用内置角色当夹具——normal_user 的权限码由迁移发放,改它会把迁移结果抹掉 */
+    private const ROLE_A = 'get_mine_probe_role_a';
+
+    private const ROLE_B = 'get_mine_probe_role_b';
+
     private int $adminId = 0;
 
     protected function setUp(): void
@@ -52,6 +57,16 @@ class GetMineTest extends TestCase
             'create_time' => millisecond(),
         ]);
 
+        foreach ([self::ROLE_A, self::ROLE_B] as $code) {
+            Db::table('sys_role')->insert([
+                'role_code' => $code,
+                'role_name' => '探针角色',
+                'status' => 1,
+                'permission_codes' => json_encode([]),
+                'create_time' => millisecond(),
+            ]);
+        }
+
         Context::set('auth_user', ['id' => $this->adminId, 'username' => self::ADMIN_CODE, 'is_admin' => 0]);
     }
 
@@ -64,13 +79,13 @@ class GetMineTest extends TestCase
 
     public function testReturnsOwnPermissionCodes(): void
     {
-        $this->bindRole('normal_user');
+        $this->bindRole(self::ROLE_A);
 
         $result = (new GetMine(new SysAdminModel()))->handle();
 
         $this->assertSame($this->adminId, $result['admin_id']);
         $this->assertSame(0, $result['is_admin']);
-        $this->assertSame([], $result['permission_codes'], 'normal_user 本身没有任何权限码');
+        $this->assertSame([], $result['permission_codes'], '无权限码的角色应返回空数组');
     }
 
     /**
@@ -78,14 +93,19 @@ class GetMineTest extends TestCase
      */
     public function testMergesAndDeduplicatesCodesAcrossRoles(): void
     {
-        $this->bindRole('normal_user');
-        Db::table('sys_role')->where('role_code', 'normal_user')
+        Db::table('sys_role')->where('role_code', self::ROLE_A)
             ->update(['permission_codes' => json_encode(['role:list', 'menu:tree'])]);
+        Db::table('sys_role')->where('role_code', self::ROLE_B)
+            ->update(['permission_codes' => json_encode(['menu:tree', 'dict:tree'])]);
 
-        $this->assertSame(
-            ['role:list', 'menu:tree'],
-            (new GetMine(new SysAdminModel()))->handle()['permission_codes']
-        );
+        $this->bindRole(self::ROLE_A);
+        $this->bindRole(self::ROLE_B);
+
+        $codes = (new GetMine(new SysAdminModel()))->handle()['permission_codes'];
+        // 角色联表无固定顺序,排序后比较
+        sort($codes);
+
+        $this->assertSame(['dict:tree', 'menu:tree', 'role:list'], $codes);
     }
 
     /**
@@ -93,9 +113,9 @@ class GetMineTest extends TestCase
      */
     public function testIgnoresDisabledRoles(): void
     {
-        $this->bindRole('normal_user');
-        Db::table('sys_role')->where('role_code', 'normal_user')
+        Db::table('sys_role')->where('role_code', self::ROLE_A)
             ->update(['permission_codes' => json_encode(['role:list']), 'status' => 0]);
+        $this->bindRole(self::ROLE_A);
 
         $this->assertSame([], (new GetMine(new SysAdminModel()))->handle()['permission_codes']);
     }
@@ -147,10 +167,7 @@ class GetMineTest extends TestCase
         Db::table('sys_admin_role')->where('admin_code', self::ADMIN_CODE)->delete();
         Db::table('sys_admin')->where('admin_code', self::ADMIN_CODE)->delete();
 
-        // 还原被用例改过的内置角色
-        Db::table('sys_role')->where('role_code', 'normal_user')->update([
-            'permission_codes' => json_encode([]),
-            'status' => 1,
-        ]);
+        // 探针角色按编码清理,内置角色不再被用例改动
+        Db::table('sys_role')->whereIn('role_code', [self::ROLE_A, self::ROLE_B])->delete();
     }
 }
