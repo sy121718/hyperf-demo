@@ -13,9 +13,12 @@ declare(strict_types=1);
 namespace HyperfTest\Cases\Unit\Middleware;
 
 use App\Exception\BusinessException;
+use App\Job\RecordOperationLogJob;
 use App\Middleware\OperationLogMiddleware;
-use App\Service\Log\RecordOperation;
 use FastRoute\Dispatcher;
+use Hyperf\AsyncQueue\Driver\DriverFactory;
+use Hyperf\AsyncQueue\Driver\DriverInterface;
+use Hyperf\AsyncQueue\JobInterface;
 use Hyperf\Context\Context;
 use Hyperf\Contract\StdoutLoggerInterface;
 use Hyperf\HttpMessage\Server\Request;
@@ -31,14 +34,17 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * 操作日志中间件：写请求记录、成败判定、operation 来源与密码脱敏.
+ * 操作日志中间件：写请求入队、成败判定、operation 来源与密码脱敏.
+ *
+ * 日志已改为异步落库，这里捕获的是中间件推送的 Job payload——
+ * 消费进程没有请求 Context，payload 必须自带操作人与请求元数据.
  * @internal
  */
 #[CoversNothing]
 #[Internal]
 class OperationLogMiddlewareTest extends TestCase
 {
-    /** @var null|array<string, mixed> 最近一次 RecordOperation::handle 收到的数据 */
+    /** @var null|array<string, mixed> 最近一次推送的 Job payload */
     private ?array $captured = null;
 
     protected function setUp(): void
@@ -50,6 +56,7 @@ class OperationLogMiddlewareTest extends TestCase
     {
         Mockery::close();
         Context::destroy('resolved_perm_code');
+        Context::destroy('auth_user');
         parent::tearDown();
     }
 
@@ -58,11 +65,14 @@ class OperationLogMiddlewareTest extends TestCase
      */
     public function testGetRequestSkipped(): void
     {
-        $record = Mockery::mock(RecordOperation::class);
-        $record->shouldNotReceive('handle');
+        $driver = Mockery::mock(DriverInterface::class);
+        $driver->shouldNotReceive('push');
+
+        $factory = Mockery::mock(DriverFactory::class);
+        $factory->shouldReceive('get')->andReturn($driver);
 
         $response = $this->jsonResponse(['success' => true, 'code' => 200]);
-        $middleware = new OperationLogMiddleware($record, $this->logger());
+        $middleware = new OperationLogMiddleware($factory, $this->logger());
 
         $result = $middleware->process($this->request('GET', '/api/role/list'), $this->handler($response));
 
@@ -92,6 +102,38 @@ class OperationLogMiddlewareTest extends TestCase
         $this->assertSame(['role_name' => '运维'], $this->captured['request_data']);
         $this->assertIsInt($this->captured['execution_time']);
         $this->assertGreaterThanOrEqual(0, $this->captured['execution_time']);
+        // 消费进程无请求 Context，请求元数据必须随 payload 带全
+        $this->assertSame('/api/role/create', $this->captured['api_path']);
+        $this->assertSame('POST', $this->captured['http_method']);
+    }
+
+    /**
+     * payload 自带操作人字段：异步消费端拿不到 Context 里的 auth_user.
+     */
+    public function testPayloadCarriesIdentityFields(): void
+    {
+        Context::set('auth_user', ['id' => 5, 'username' => 'ops']);
+        Context::set('resolved_perm_code', 'role:create');
+
+        $response = $this->jsonResponse(['success' => true]);
+        $this->processWith($this->request('POST', '/api/role/create'), $response);
+
+        $this->assertSame(5, $this->captured['admin_id']);
+        $this->assertSame(5, $this->captured['create_by']);
+    }
+
+    /**
+     * 未登录上下文（如登录路由组）不炸：admin_id 兜底 0，create_by 为 null.
+     */
+    public function testPayloadWithoutAuthUserFallsBackToZero(): void
+    {
+        Context::set('resolved_perm_code', 'auth:login');
+
+        $response = $this->jsonResponse(['success' => true]);
+        $this->processWith($this->request('POST', '/api/auth/login'), $response);
+
+        $this->assertSame(0, $this->captured['admin_id']);
+        $this->assertNull($this->captured['create_by']);
     }
 
     /**
@@ -116,8 +158,7 @@ class OperationLogMiddlewareTest extends TestCase
     {
         Context::set('resolved_perm_code', 'role:delete');
 
-        $record = $this->recordMock();
-        $middleware = new OperationLogMiddleware($record, $this->logger());
+        $middleware = new OperationLogMiddleware($this->queueMock(), $this->logger());
 
         $handler = Mockery::mock(RequestHandlerInterface::class);
         $handler->shouldReceive('handle')->andThrow(new BusinessException(400, '菜单不存在'));
@@ -179,8 +220,7 @@ class OperationLogMiddlewareTest extends TestCase
     {
         Context::set('resolved_perm_code', 'attachment:upload');
 
-        $record = $this->recordMock();
-        $middleware = new OperationLogMiddleware($record, $this->logger());
+        $middleware = new OperationLogMiddleware($this->queueMock(), $this->logger());
 
         $response = (new Response())->withStatus(500)->withBody(new SwooleStream('binary-data'));
         $handler = Mockery::mock(RequestHandlerInterface::class);
@@ -193,7 +233,7 @@ class OperationLogMiddlewareTest extends TestCase
     }
 
     /**
-     * 走一遍中间件并捕获 RecordOperation 收到的数据，返回中间件响应.
+     * 走一遍中间件并捕获推送的 Job payload，返回中间件响应.
      */
     private function processWith(Request $request, ResponseInterface $response, ?string $callback = null, ?string $route = null): ResponseInterface
     {
@@ -208,23 +248,27 @@ class OperationLogMiddlewareTest extends TestCase
             );
         }
 
-        $middleware = new OperationLogMiddleware($this->recordMock(), $this->logger());
+        $middleware = new OperationLogMiddleware($this->queueMock(), $this->logger());
         return $middleware->process($request, $this->handler($response));
     }
 
     /**
-     * RecordOperation mock：捕获 handle 入参.
+     * DriverFactory mock：捕获推送的 Job payload.
      */
-    private function recordMock(): RecordOperation
+    private function queueMock(): DriverFactory
     {
-        $record = Mockery::mock(RecordOperation::class);
-        $record->shouldReceive('handle')->andReturnUsing(
-            function (array $data): int {
-                $this->captured = $data;
-                return 1;
+        $driver = Mockery::mock(DriverInterface::class);
+        $driver->shouldReceive('push')->andReturnUsing(
+            function (JobInterface $job): bool {
+                $this->assertInstanceOf(RecordOperationLogJob::class, $job);
+                $this->captured = $job->payload;
+                return true;
             }
         );
-        return $record;
+
+        $factory = Mockery::mock(DriverFactory::class);
+        $factory->shouldReceive('get')->with('default')->andReturn($driver);
+        return $factory;
     }
 
     private function logger(): StdoutLoggerInterface

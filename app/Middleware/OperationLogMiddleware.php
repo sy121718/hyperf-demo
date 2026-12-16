@@ -12,7 +12,8 @@ declare(strict_types=1);
 
 namespace App\Middleware;
 
-use App\Service\Log\RecordOperation;
+use App\Job\RecordOperationLogJob;
+use Hyperf\AsyncQueue\Driver\DriverFactory;
 use Hyperf\Context\Context;
 use Hyperf\Contract\StdoutLoggerInterface;
 use Hyperf\HttpServer\Router\Dispatched;
@@ -34,7 +35,9 @@ use Throwable;
  * - 成败按响应体 success 字段判定（失败响应同时携带真实 HTTP 状态码，
  *   但 body 字段信息更完整，仍为判定依据），失败原因写入 content；
  *   控制器抛出的异常在重抛前也会被记录
- * - 日志写失败只打告警，不影响业务响应
+ * - 日志经队列异步落库：请求路径只做一次 Redis 推送，写库由消费进程
+ *   完成，慢 INSERT 不再拖住业务响应
+ * - 推送失败只打告警，不影响业务响应（日志允许丢，业务不能停）
  */
 class OperationLogMiddleware implements MiddlewareInterface
 {
@@ -42,7 +45,7 @@ class OperationLogMiddleware implements MiddlewareInterface
     private const SKIP_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 
     public function __construct(
-        protected RecordOperation $recordOperation,
+        protected DriverFactory $driverFactory,
         protected StdoutLoggerInterface $logger,
     ) {
     }
@@ -90,7 +93,7 @@ class OperationLogMiddleware implements MiddlewareInterface
     }
 
     /**
-     * 写一条操作日志；失败只告警，不向上抛.
+     * 推送一条操作日志进队列；失败只告警，不向上抛.
      */
     private function record(ServerRequestInterface $request, string $method, float $start, int $result, ?string $content): void
     {
@@ -102,17 +105,29 @@ class OperationLogMiddleware implements MiddlewareInterface
 
             $parsedBody = $request->getParsedBody();
 
-            $this->recordOperation->handle([
+            // 消费进程里没有请求 Context，RecordOperation 原本从 Context
+            // 兜底的字段必须在这里带全（见 RecordOperationLogJob 类注释）
+            $authUser = Context::get('auth_user');
+            $adminId = is_array($authUser) ? (int) ($authUser['id'] ?? 0) : 0;
+            $userAgent = $request->getHeaderLine('User-Agent');
+
+            $this->driverFactory->get('default')->push(new RecordOperationLogJob([
                 'operation' => $operation,
                 'service_method' => $this->resolveHandlerName($request),
                 'request_data' => is_array($parsedBody) ? $this->maskPasswords($parsedBody) : null,
                 'result' => $result,
                 'content' => $content,
                 'execution_time' => (int) round((microtime(true) - $start) * 1000),
-            ]);
+                'admin_id' => $adminId,
+                'create_by' => $adminId > 0 ? $adminId : null,
+                'api_path' => $request->getUri()->getPath(),
+                'http_method' => $method,
+                'ip' => clientIp($request),
+                'user_agent' => $userAgent !== '' ? $userAgent : null,
+            ]));
         } catch (Throwable $e) {
             $this->logger->warning(sprintf(
-                '操作日志写入失败: %s [%s %s]',
+                '操作日志入队失败: %s [%s %s]',
                 $e->getMessage(),
                 $method,
                 $request->getUri()->getPath()

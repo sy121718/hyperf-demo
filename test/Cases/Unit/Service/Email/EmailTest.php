@@ -16,6 +16,7 @@ use App\Common\Enum\EmailRecipientStatus;
 use App\Common\Enum\EmailRecordStatus;
 use App\Dto\Email\EmailRequest;
 use App\Exception\BusinessException;
+use App\Job\SendPendingEmailJob;
 use App\Model\Notify\EmailSendRecipientModel;
 use App\Model\Notify\EmailSendRecordModel;
 use App\Model\Notify\EmailTemplateModel;
@@ -25,10 +26,13 @@ use App\Service\Email\Send\Test as TestSend;
 use App\Service\Email\Template\Create;
 use App\Service\Email\Template\Delete;
 use FastRoute\Dispatcher;
+use Hyperf\AsyncQueue\Driver\DriverFactory;
+use Hyperf\AsyncQueue\Driver\DriverInterface;
 use Hyperf\Config\Config;
 use Hyperf\Context\Context;
 use Hyperf\Context\RequestContext;
 use Hyperf\Context\ResponseContext;
+use Hyperf\Contract\StdoutLoggerInterface;
 use Hyperf\Contract\ValidatorInterface;
 use Hyperf\HttpMessage\Server\Request as PsrRequest;
 use Hyperf\HttpMessage\Server\Response as PsrResponse;
@@ -127,7 +131,7 @@ class EmailTest extends TestCase
         $recordModel = Mockery::mock(EmailSendRecordModel::class);
         $recipientModel = Mockery::mock(EmailSendRecipientModel::class);
 
-        $action = new Send($recordModel, $recipientModel);
+        $action = new Send($recordModel, $recipientModel, $this->queueFactory(), $this->logger());
 
         $this->expectException(BusinessException::class);
         $this->expectExceptionMessage('收件人不能为空');
@@ -171,11 +175,12 @@ class EmailTest extends TestCase
                 && $rows[0]['record_id'] === 7
         )->andReturn(true);
 
-        $result = (new Send($recordModel, $recipientModel))->handle(EmailRequest::fromArray([
-            'subject' => '测试',
-            'content' => '内容',
-            'to' => 'a@example.com',
-        ]));
+        $result = (new Send($recordModel, $recipientModel, $this->queueFactory(true), $this->logger()))
+            ->handle(EmailRequest::fromArray([
+                'subject' => '测试',
+                'content' => '内容',
+                'to' => 'a@example.com',
+            ]));
 
         $this->assertSame(7, $result['record_id']);
         $this->assertSame(1, $result['recipient_count']);
@@ -249,6 +254,28 @@ class EmailTest extends TestCase
 
         $this->assertSame('标题', $request->subject);
         $this->assertSame('<p>正文</p>', $request->content);
+    }
+
+    /**
+     * 队列依赖 mock；$expectPush 为 true 时断言恰好推送一个邮件任务.
+     */
+    private function queueFactory(bool $expectPush = false): DriverFactory
+    {
+        $driver = Mockery::mock(DriverInterface::class);
+        if ($expectPush) {
+            $driver->shouldReceive('push')->once()
+                ->with(Mockery::type(SendPendingEmailJob::class))
+                ->andReturn(true);
+        }
+
+        $factory = Mockery::mock(DriverFactory::class);
+        $factory->shouldReceive('get')->with('default')->andReturn($driver);
+        return $factory;
+    }
+
+    private function logger(): StdoutLoggerInterface
+    {
+        return Mockery::mock(StdoutLoggerInterface::class);
     }
 
     /**
