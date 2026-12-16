@@ -19,6 +19,9 @@ use Psr\SimpleCache\CacheInterface;
 
 class GetMenu
 {
+    /** 导航树只收可导航类型：0 目录 / 1 菜单 / 2 页面；3=按钮是权限挂载点，不进导航 */
+    private const NAVIGABLE_TYPES = [0, 1, 2];
+
     public function __construct(
         protected SysMenuModel $menuModel,
         protected SysAdminModel $adminModel,
@@ -40,6 +43,7 @@ class GetMenu
         if ($isSuperAdmin) {
             $menus = $this->menuModel
                 ->where('status', 1)
+                ->whereIn('type', self::NAVIGABLE_TYPES)
                 ->orderBy('sort_order', 'asc')
                 ->get()
                 ->toArray();
@@ -51,6 +55,7 @@ class GetMenu
             // 空权限码时只保留目录（type=0，仅用于分组，不含可访问页面）。
             $menus = $this->menuModel
                 ->where('status', 1)
+                ->whereIn('type', self::NAVIGABLE_TYPES)
                 ->where(function ($sub) use ($permissionCodes) {
                     $sub->where('type', 0);
 

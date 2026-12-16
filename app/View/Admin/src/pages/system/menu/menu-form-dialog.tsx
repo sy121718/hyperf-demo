@@ -33,8 +33,8 @@ import { MENU_TYPE, MENU_TYPE_LABELS, type MenuTreeNode } from "@/types/menu";
 /**
  * 菜单表单。
  *
- * 类型决定其余字段的可见性：目录只有分组信息，菜单/页面才需要路由与组件，
- * 而目录不能带权限码（后端 Menu\Create 会直接拒绝）。
+ * 类型决定其余字段的可见性：目录只有分组信息，菜单/页面才需要路由与
+ * 组件，按钮只挂权限码，目录不能带权限码（后端 Menu\Create 会直接拒绝）。
  */
 const schema = z.object({
   menu_code: z.string().min(1, "请输入菜单标识").max(50),
@@ -182,6 +182,7 @@ export function MenuFormDialog({ open, onOpenChange, menuId, defaultParentId }: 
   const parentId = watch("parent_id");
   const permissionCodes = watch("permission_codes");
   const isDirectory = type === MENU_TYPE.DIRECTORY;
+  const isButton = type === MENU_TYPE.BUTTON;
 
   const parentOptions = [
     { value: "0", label: "顶级菜单" },
@@ -232,7 +233,7 @@ export function MenuFormDialog({ open, onOpenChange, menuId, defaultParentId }: 
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {[MENU_TYPE.DIRECTORY, MENU_TYPE.MENU, MENU_TYPE.PAGE].map((item) => (
+                  {[MENU_TYPE.DIRECTORY, MENU_TYPE.MENU, MENU_TYPE.PAGE, MENU_TYPE.BUTTON].map((item) => (
                     <SelectItem key={item} value={String(item)}>
                       {MENU_TYPE_LABELS[item]}
                     </SelectItem>
@@ -242,7 +243,7 @@ export function MenuFormDialog({ open, onOpenChange, menuId, defaultParentId }: 
             </FormField>
           </div>
 
-          {!isDirectory ? (
+          {!isDirectory && !isButton ? (
             <>
               <div className="grid grid-cols-2 gap-3">
                 <FormField label="路由路径" htmlFor="path" error={errors.path?.message}>
@@ -265,20 +266,29 @@ export function MenuFormDialog({ open, onOpenChange, menuId, defaultParentId }: 
                   <Input id="icon" {...register("icon")} />
                 </FormField>
               </div>
-
-              <FormField label="权限码" hint="管理员需要拥有该权限码才能看到此菜单">
-                <SearchableMultiSelect
-                  options={(permissionOptions ?? []).map((item) => ({
-                    value: item.perm_code,
-                    label: item.perm_name,
-                    hint: item.perm_code,
-                  }))}
-                  value={permissionCodes}
-                  onChange={(next) => setValue("permission_codes", next)}
-                  placeholder="选择权限码"
-                />
-              </FormField>
             </>
+          ) : null}
+
+          {!isDirectory ? (
+            <FormField
+              label="权限码"
+              hint={
+                isButton
+                  ? "按钮按此权限码控制显隐"
+                  : "管理员需要拥有该权限码才能看到此菜单"
+              }
+            >
+              <SearchableMultiSelect
+                options={(permissionOptions ?? []).map((item) => ({
+                  value: item.perm_code,
+                  label: item.perm_name,
+                  hint: item.perm_code,
+                }))}
+                value={permissionCodes}
+                onChange={(next) => setValue("permission_codes", next)}
+                placeholder="选择权限码"
+              />
+            </FormField>
           ) : null}
 
           <div className="grid grid-cols-3 gap-3">

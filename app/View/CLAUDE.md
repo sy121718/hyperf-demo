@@ -483,7 +483,7 @@ interface MenuNode {
 
 后端校验规则：`type === 0` 不能设权限码，其余类型必须设权限码。因此按钮类权限点一定带 `permission_code`，前端应把它并入权限码集合，而不是当成路由。
 
-**注意现状不一致**：`sys_menus.type` 的建表注释有 `3=按钮`，但 `App\Dto\Menu\MenuRequest` 的校验规则是 `in:0,1,2`，接口层面创建不出 `type=3` 的记录；`Service\Menu\Create` 的默认值也是 `2`。前端按「0 目录 / 1、2 页面」处理即可，遇到未知 `type` 一律不生成路由、不显示菜单项。
+**type=3（按钮）已打通**：`MenuRequest` 校验允许 `in:0,1,2,3`；按钮是非目录类型，必须挂权限码（与菜单/页面同一校验）。按钮不生成路由、也不进导航树——`Service\Admin\Manage\GetMenu` 按 `whereIn('type', [0,1,2])` 过滤，前端 `isRoutableMenu` 只认 1、2，未知 `type` 一律不生成路由、不显示菜单项。菜单表单里按钮类型只展示权限码字段。
 
 - `component` 约定为相对 `src/pages` 的路径，例：`system/admin/index`。
 - 前端用 `import.meta.glob("../pages/**/index.tsx")` 建立静态映射表，按 `component` 查表取懒加载组件。**禁止用动态 import 拼接任意字符串**（构建期无法分析，且存在注入风险）。

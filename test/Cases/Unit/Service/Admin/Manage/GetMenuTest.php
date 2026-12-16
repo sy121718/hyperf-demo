@@ -111,7 +111,7 @@ class GetMenuTest extends TestCase
         $tree = [['id' => 1, 'menu_name' => '角色管理', 'children' => []]];
 
         $menuModel = Mockery::mock(SysMenuModel::class);
-        $menuModel->shouldReceive('where->where->orderBy->get->toArray')->andReturn($menuRows);
+        $menuModel->shouldReceive('where->whereIn->where->orderBy->get->toArray')->andReturn($menuRows);
         $menuModel->shouldReceive('buildTree')->with($menuRows)->andReturn($tree);
 
         /** @var CacheInterface|MockInterface $cache */
@@ -144,7 +144,7 @@ class GetMenuTest extends TestCase
 
         // 断言过滤条件仍然被施加（where 链存在），而不是直接 orderBy
         $menuModel = Mockery::mock(SysMenuModel::class);
-        $menuModel->shouldReceive('where->where->orderBy->get->toArray')->once()->andReturn($menuRows);
+        $menuModel->shouldReceive('where->whereIn->where->orderBy->get->toArray')->once()->andReturn($menuRows);
         $menuModel->shouldReceive('buildTree')->andReturn($menuRows);
 
         /** @var CacheInterface|MockInterface $cache */

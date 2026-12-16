@@ -25,7 +25,7 @@ export interface MenuNode {
   children?: MenuNode[];
 }
 
-/** 菜单类型，见 sys_menus.type 注释；接口校验目前只允许 0/1/2 */
+/** 菜单类型；接口校验允许 0/1/2/3，按钮（3）是权限挂载点，不生成路由 */
 export const MENU_TYPE = {
   DIRECTORY: 0,
   MENU: 1,

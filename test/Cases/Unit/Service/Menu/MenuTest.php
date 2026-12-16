@@ -137,6 +137,29 @@ class MenuTest extends TestCase
         ]));
     }
 
+    public function testCreateButtonStoresPermissionCodes(): void
+    {
+        // type=3 按钮：非目录类型，必须挂权限码，落库拼成逗号分隔字符串
+        $menu = Mockery::mock(stdClass::class);
+        $menu->shouldReceive('toArray')->andReturn(['id' => 9, 'menu_code' => 'sys:user:delete']);
+
+        $model = Mockery::mock(SysMenuModel::class);
+        $model->shouldReceive('isFieldUnique')->andReturn(true);
+        $model->shouldReceive('create')->once()->with(Mockery::on(
+            static fn (array $data) => (int) $data['type'] === 3
+                && $data['permission_code'] === 'sys:user:delete'
+        ))->andReturn($menu);
+
+        $result = (new Create($model))->handle(MenuRequest::fromArray([
+            'menu_code' => 'sys:user:delete',
+            'menu_name' => '删除',
+            'type' => 3,
+            'permission_codes' => ['sys:user:delete'],
+        ]));
+
+        $this->assertSame(9, $result['id']);
+    }
+
     // ==================== Update ====================
 
     public function testUpdateSuccess(): void
