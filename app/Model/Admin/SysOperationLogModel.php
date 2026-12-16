@@ -13,10 +13,13 @@ declare(strict_types=1);
 namespace App\Model\Admin;
 
 use App\Common\Model\BaseModel;
+use App\Common\Model\Scope\DataScoped;
 use App\Model\Rbac\SysMenuModel;
 
 class SysOperationLogModel extends BaseModel
 {
+    use DataScoped;
+
     protected ?string $table = 'sys_operation_log';
 
     protected ?string $dateFormat = 'Y-m-d H:i:s.v';

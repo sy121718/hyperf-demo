@@ -26,7 +26,10 @@ class FieldUniquenessChecker
             return true;
         }
 
-        $query = $model::query();
+        // 用 newQueryWithoutScopes 而非 query()：唯一性是全局口径。
+        // 行级数据范围若把别人的记录过滤掉，查重会「通过」而插入时才撞
+        // 数据库唯一约束，变成一条难以排查的 500。
+        $query = $model->newQueryWithoutScopes();
         $query->where($conditions);
 
         if ($excludeId !== null) {

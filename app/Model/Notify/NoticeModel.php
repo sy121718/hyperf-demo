@@ -13,10 +13,13 @@ declare(strict_types=1);
 namespace App\Model\Notify;
 
 use App\Common\Model\BaseModel;
+use App\Common\Model\Scope\DataScoped;
 use App\Model\Admin\SysAdminModel;
 
 class NoticeModel extends BaseModel
 {
+    use DataScoped;
+
     protected ?string $table = 'notice';
 
     protected array $fillable = [

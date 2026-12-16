@@ -165,6 +165,14 @@ Router::addGroup('/api/', function () {
     Router::get('cache/modules', 'App\Controller\System\CacheController@modules');
     Router::post('cache/clear', 'App\Controller\System\CacheController@clear');
 
+    // 数据范围（行级权限）
+    Router::get('data-scope/list', 'App\Controller\System\DataScopeController@list');
+    Router::get('data-scope/tables', 'App\Controller\System\DataScopeController@tables');
+    Router::get('data-scope/info/{id:\d+}', 'App\Controller\System\DataScopeController@info');
+    Router::post('data-scope/create', 'App\Controller\System\DataScopeController@create');
+    Router::put('data-scope/update/{id:\d+}', 'App\Controller\System\DataScopeController@update');
+    Router::delete('data-scope/delete/{id:\d+}', 'App\Controller\System\DataScopeController@delete');
+
     // 概览（跨模块聚合，按权限决定返回哪些卡片）
     Router::get('dashboard/overview', 'App\Controller\System\DashboardController@overview');
 

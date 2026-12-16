@@ -42,6 +42,9 @@ final class CacheKeys
 
     public const DICT_TREE = 'biz:dict:tree';
 
+    /** 行级数据范围规则全集（启用中的规则），规则 CRUD 后必须失效 */
+    public const DATA_SCOPE_RULES = 'biz:data-scope:rules';
+
     // =================== 前缀 Key（末尾带冒号，走 SCAN 批量删除） ===================
 
     public const AUTH_SESSION = 'auth:session:';
