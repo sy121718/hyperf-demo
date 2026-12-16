@@ -72,6 +72,30 @@ class CreateTest extends TestCase
         $this->assertTrue(password_verify('secret123', $capturedData['password']));
     }
 
+    public function testCreatePasswordEqualToUsernameRejected(): void
+    {
+        $model = $this->mockModel();
+        $model->shouldNotReceive('create');
+
+        $this->expectException(BusinessException::class);
+        $this->expectExceptionMessage('密码不能与用户名相同');
+
+        (new Create($model, $this->mockAssignRoles()))
+            ->handle($this->dto(['username' => 'weakpw', 'password' => 'weakpw']));
+    }
+
+    public function testCreateAllDigitPasswordRejected(): void
+    {
+        $model = $this->mockModel();
+        $model->shouldNotReceive('create');
+
+        $this->expectException(BusinessException::class);
+        $this->expectExceptionMessage('密码不能为纯数字');
+
+        (new Create($model, $this->mockAssignRoles()))
+            ->handle($this->dto(['password' => '123456']));
+    }
+
     public function testCreateWithRolesCallsAssignRoles(): void
     {
         $rolesCalled = false;

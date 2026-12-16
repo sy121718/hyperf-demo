@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Service\Admin\Manage;
 
+use App\Common\Utils\Validation\PasswordPolicy;
 use App\Dto\Admin\AdminRequest;
 use App\Model\Admin\SysAdminModel;
 use App\Service\Role\AssignRoles;
@@ -34,6 +35,8 @@ class Create
 
         // 建成超管没有任何入口：超管只由初始化脚本产生，且全库仅一个
         $request->is_admin === 1 && paramError('不能通过创建接口设置超级管理员');
+
+        PasswordPolicy::assert((string) $request->password, $username);
 
         $data = $request->toDbArrayFiltered();
         $data['password'] = password_hash((string) $request->password, PASSWORD_BCRYPT);

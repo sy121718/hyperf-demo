@@ -131,6 +131,55 @@ class ProfileTest extends TestCase
         (new ChangePassword($model))->handle(AdminRequest::fromArray(['old_password' => 'wrong', 'new_password' => 'new456']));
     }
 
+    public function testChangePasswordSameAsOldRejected(): void
+    {
+        $admin = $this->fakeAdmin(['password' => password_hash('old123', PASSWORD_DEFAULT)]);
+        // 基线检查在旧密码验证之后：旧密码对了，但新密码等于旧密码
+        $admin->shouldNotReceive('save');
+
+        $model = Mockery::mock(SysAdminModel::class);
+        $model->shouldReceive('findOrNotFound')->with(5, '用户')->andReturn($admin);
+
+        $this->expectException(BusinessException::class);
+        $this->expectExceptionMessage('新密码不能与旧密码相同');
+
+        (new ChangePassword($model))->handle(AdminRequest::fromArray(['old_password' => 'old123', 'new_password' => 'old123']));
+    }
+
+    public function testChangePasswordSameAsUsernameRejected(): void
+    {
+        $admin = $this->fakeAdmin([
+            'password' => password_hash('old123', PASSWORD_DEFAULT),
+            'username' => 'testuser',
+        ]);
+        $admin->shouldNotReceive('save');
+
+        $model = Mockery::mock(SysAdminModel::class);
+        $model->shouldReceive('findOrNotFound')->with(5, '用户')->andReturn($admin);
+
+        $this->expectException(BusinessException::class);
+        $this->expectExceptionMessage('密码不能与用户名相同');
+
+        (new ChangePassword($model))->handle(AdminRequest::fromArray(['old_password' => 'old123', 'new_password' => 'testuser']));
+    }
+
+    public function testChangePasswordAllDigitsRejected(): void
+    {
+        $admin = $this->fakeAdmin([
+            'password' => password_hash('old123', PASSWORD_DEFAULT),
+            'username' => 'testuser',
+        ]);
+        $admin->shouldNotReceive('save');
+
+        $model = Mockery::mock(SysAdminModel::class);
+        $model->shouldReceive('findOrNotFound')->with(5, '用户')->andReturn($admin);
+
+        $this->expectException(BusinessException::class);
+        $this->expectExceptionMessage('密码不能为纯数字');
+
+        (new ChangePassword($model))->handle(AdminRequest::fromArray(['old_password' => 'old123', 'new_password' => '888888']));
+    }
+
     public function testChangePasswordNotLoggedIn(): void
     {
         Context::set('auth_user', ['id' => 0]);

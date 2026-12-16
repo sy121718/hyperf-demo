@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Service\Admin\Auth;
 
+use App\Common\Utils\Validation\PasswordPolicy;
 use App\Dto\Admin\AdminRequest;
 use App\Model\Admin\SysAdminModel;
 
@@ -44,6 +45,8 @@ class ResetPassword
         if (! $isSuperAdmin && $currentUserId !== $adminId) {
             paramError('无权重置他人密码', 403);
         }
+
+        PasswordPolicy::assert($newPassword, (string) $admin->username);
 
         $admin->password = password_hash($newPassword, PASSWORD_BCRYPT);
         $admin->save();

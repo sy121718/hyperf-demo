@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace App\Service\Admin\Manage;
 
 use App\Common\CacheKeys;
+use App\Common\Utils\Validation\PasswordPolicy;
 use App\Dto\Admin\AdminRequest;
 use App\Model\Admin\SysAdminModel;
 use App\Service\Role\AssignRoles;
@@ -59,6 +60,11 @@ class Update
         try {
             $data = $request->toDbArrayFiltered();
             if ($request->password) {
+                // 与用户名相同检查按「生效用户名」：本次若改名，以新名为准
+                PasswordPolicy::assert(
+                    (string) $request->password,
+                    (string) ($request->username ?: $admin->username),
+                );
                 $data['password'] = password_hash((string) $request->password, PASSWORD_BCRYPT);
             } else {
                 unset($data['password']);
