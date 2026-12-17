@@ -14,10 +14,12 @@ namespace HyperfTest\Cases\Unit\Service\Email;
 
 use App\Common\Enum\EmailRecipientStatus;
 use App\Common\Enum\EmailRecordStatus;
+use App\Model\Admin\SysAdminModel;
 use App\Model\Notify\EmailSendRecipientModel;
 use App\Model\Notify\EmailSendRecordModel;
 use App\Service\Email\Send\MailerFactory;
 use App\Service\Email\Send\SendPending;
+use App\Service\Email\Send\TemplateRenderer;
 use Hyperf\Collection\Collection;
 use Hyperf\Config\Config;
 use Hyperf\Database\Model\Builder;
@@ -29,6 +31,7 @@ use RuntimeException;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\Mailer;
 use Symfony\Component\Mailer\Transport\TransportInterface;
+use Symfony\Component\Mime\Email;
 use Throwable;
 
 /**
@@ -97,6 +100,41 @@ class SendPendingTest extends TestCase
 
         $statuses = array_column($recipientUpdates, 'status');
         $this->assertSame([EmailRecipientStatus::SUCCESS, EmailRecipientStatus::FAILED], $statuses);
+    }
+
+    /**
+     * 模板变量按收件人上下文替换：内置键取管理员姓名/登录名与站点名，未知键原样保留.
+     */
+    public function testSendPendingRendersTemplateVariables(): void
+    {
+        $recordUpdates = [];
+        $recipientUpdates = [];
+        [$recordModel, $recipientModel] = $this->makeRecordWithRecipients(
+            1,
+            $recordUpdates,
+            $recipientUpdates,
+            subject: '你的 {{site_name}} 账号已开通',
+            content: '<p>你好 {{name}}（{{username}}），未知 {{foo}}</p>',
+        );
+
+        $admin = Mockery::mock(SysAdminModel::class);
+        $admin->shouldReceive('getAttribute')->with('email')->andReturn('user1@example.com');
+        $admin->shouldReceive('getAttribute')->with('name')->andReturn('林晓岚');
+        $admin->shouldReceive('getAttribute')->with('username')->andReturn('linxiaolan');
+
+        $sent = null;
+        $transport = Mockery::mock(TransportInterface::class);
+        $transport->shouldReceive('send')->once()->andReturnUsing(
+            static function (Email $email) use (&$sent): void {
+                $sent = $email;
+            }
+        );
+
+        $this->makeAction($recordModel, $recipientModel, $transport, admins: new Collection([$admin]))->handle();
+
+        $this->assertSame('你的 RBAC 演示平台 账号已开通', $sent->getSubject());
+        $this->assertStringContainsString('你好 林晓岚（linxiaolan）', (string) $sent->getHtmlBody());
+        $this->assertStringContainsString('{{foo}}', (string) $sent->getHtmlBody(), '取不到值的变量保留占位符');
     }
 
     /**
@@ -298,11 +336,13 @@ class SendPendingTest extends TestCase
         array &$recordUpdates,
         array &$recipientUpdates,
         int $claimResult = 1,
+        string $subject = '测试主题',
+        string $content = '<p>测试正文</p>',
     ): array {
         $record = Mockery::mock(EmailSendRecordModel::class);
         $record->shouldReceive('getAttribute')->with('id')->andReturn(7);
-        $record->shouldReceive('getAttribute')->with('subject')->andReturn('测试主题');
-        $record->shouldReceive('getAttribute')->with('content')->andReturn('<p>测试正文</p>');
+        $record->shouldReceive('getAttribute')->with('subject')->andReturn($subject);
+        $record->shouldReceive('getAttribute')->with('content')->andReturn($content);
         // 计数累加读取已有值：首轮均为 0
         $record->shouldReceive('getAttribute')->with('success_count')->andReturn(0);
         $record->shouldReceive('getAttribute')->with('failed_count')->andReturn(0);
@@ -369,8 +409,10 @@ class SendPendingTest extends TestCase
         TransportInterface $transport,
         ?Throwable $createMailerError = null,
         string $host = 'smtp.example.com',
+        ?Collection $admins = null,
     ): SendPending {
         $config = new Config([
+            'app_name' => 'RBAC 演示平台',
             'email' => [
                 'host' => $host,
                 'port' => 587,
@@ -386,16 +428,25 @@ class SendPendingTest extends TestCase
         // createMailer 被覆盖为假 transport，工厂仅为满足父类构造签名
         $mailerFactory = new MailerFactory($config);
 
-        return new class($recordModel, $recipientModel, $config, $mailerFactory, $transport, $createMailerError) extends SendPending {
+        // 变量渲染的管理员查找：默认查不到人，收件人回退邮箱前缀
+        $adminModel = Mockery::mock(SysAdminModel::class);
+        $adminBuilder = Mockery::mock(Builder::class);
+        $adminBuilder->shouldReceive('get')->andReturn(new Collection($admins ?? []));
+        $adminModel->shouldReceive('whereIn')->andReturn($adminBuilder);
+
+        $renderer = new TemplateRenderer($config, $adminModel);
+
+        return new class($recordModel, $recipientModel, $config, $mailerFactory, $renderer, $transport, $createMailerError) extends SendPending {
             public function __construct(
                 EmailSendRecordModel $recordModel,
                 EmailSendRecipientModel $recipientModel,
                 Config $config,
                 MailerFactory $mailerFactory,
+                TemplateRenderer $renderer,
                 private readonly TransportInterface $transport,
                 private readonly ?Throwable $createMailerError,
             ) {
-                parent::__construct($recordModel, $recipientModel, $config, $mailerFactory);
+                parent::__construct($recordModel, $recipientModel, $config, $mailerFactory, $renderer);
             }
 
             protected function createMailer(): Mailer

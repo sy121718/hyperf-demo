@@ -42,6 +42,7 @@ class SendPending
         protected EmailSendRecipientModel $recipientModel,
         protected ConfigInterface $config,
         protected MailerFactory $mailerFactory,
+        protected TemplateRenderer $renderer,
     ) {
     }
 
@@ -121,6 +122,9 @@ class SendPending
         $errors = [];
 
         if ($recipients->isNotEmpty()) {
+            // 变量上下文一次批量构造：模板 {{key}} 在装配每封邮件时替换
+            $contexts = $this->renderer->contextMap($recipients);
+
             // 装配失败（如配置了非法端口/加密方式）在循环外抛：
             // 全部收件人按同一错误记失败，避免记录卡在 SENDING
             $mailerError = null;
@@ -143,7 +147,7 @@ class SendPending
                 }
 
                 try {
-                    $mailer->send($this->buildEmail($record, $recipient));
+                    $mailer->send($this->buildEmail($record, $recipient, $contexts[$recipient->email] ?? []));
                     $recipient->update([
                         'status' => EmailRecipientStatus::SUCCESS,
                         'sent_time' => now()->format('Y-m-d H:i:s.v'),
@@ -183,15 +187,20 @@ class SendPending
     }
 
     /**
-     * 组装单封邮件；主题与正文取自发送记录.
+     * 组装单封邮件；主题与正文取自发送记录，模板变量按收件人上下文替换.
+     *
+     * @param array<string, string> $context TemplateRenderer 构造的收件人变量
      */
-    protected function buildEmail(EmailSendRecordModel $record, EmailSendRecipientModel $recipient): Email
-    {
+    protected function buildEmail(
+        EmailSendRecordModel $record,
+        EmailSendRecipientModel $recipient,
+        array $context = [],
+    ): Email {
         // Address 的 $name 参数为非空 string（默认 ''），收件人没有姓名时传空串
         $email = (new Email())
             ->to(new Address($recipient->email, (string) $recipient->name))
-            ->subject((string) $record->subject)
-            ->html((string) $record->content);
+            ->subject($this->renderer->render((string) $record->subject, $context))
+            ->html($this->renderer->render((string) $record->content, $context));
 
         $fromAddress = (string) $this->config->get('email.from_address', '');
         if ($fromAddress !== '') {

@@ -152,7 +152,9 @@ export function TemplateFormDialog({ open, onOpenChange, template }: TemplateFor
         <DialogHeader>
           <DialogTitle>{isEdit ? "编辑模板" : "新增模板"}</DialogTitle>
           <DialogDescription>
-            内容以 HTML 存储，变量用 `{"{{name}}"}` 形式在发送时替换。
+            内容以 HTML 存储，变量用 `{"{{name}}"}` 形式在发送时替换。内置变量：
+            name（收件人姓名）、username（登录名）、email（邮箱）、site_name（站点名）；
+            取不到值的变量会原样保留占位符。
           </DialogDescription>
         </DialogHeader>
 
