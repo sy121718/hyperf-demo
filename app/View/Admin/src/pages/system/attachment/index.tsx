@@ -68,10 +68,24 @@ export default function AttachmentPage() {
     },
   });
 
-  /** 文件名 + 外链图标，表格与卡片共用 */
+  /**
+   * 文件名 + 外链图标，表格与卡片共用。
+   *
+   * 落盘文件名是内容 MD5，人读不出含义，所以主行显示原始文件名，
+   * 落盘名退到次行；没有原始名时只能退回落盘名。
+   */
   const renderFileName = (row: AttachmentRow) => (
-    <div className="flex items-center gap-2">
-      <span className="max-w-64 truncate font-medium">{row.file_name}</span>
+    <div className="flex min-w-0 items-center gap-2">
+      <div className="min-w-0">
+        <span className="block max-w-64 truncate font-medium">
+          {row.original_name || row.file_name}
+        </span>
+        {row.original_name ? (
+          <span className="block max-w-64 truncate text-xs text-muted-foreground">
+            {row.file_name}
+          </span>
+        ) : null}
+      </div>
       {row.url ? (
         <a
           href={row.url}
@@ -92,7 +106,7 @@ export default function AttachmentPage() {
       {canDelete ? (
         <ConfirmDialog
           title="删除附件"
-          description={`确定删除附件「${row.file_name}」吗？数据库记录与服务器上的文件都会一并删除。`}
+          description={`确定删除附件「${row.original_name || row.file_name}」吗？数据库记录与服务器上的文件都会一并删除。`}
           destructive
           onConfirm={() => removeMutation.mutateAsync(row.id).then(() => undefined)}
           trigger={
@@ -125,6 +139,16 @@ export default function AttachmentPage() {
       cell: (row) => (
         <span className="text-xs text-muted-foreground">{row.mime_type || "-"}</span>
       ),
+    },
+    {
+      key: "category_name",
+      header: "分类",
+      cell: (row) =>
+        row.category_name ? (
+          <Badge variant="outline">{row.category_name}</Badge>
+        ) : (
+          <span className="text-muted-foreground">-</span>
+        ),
     },
     { key: "storage_type", header: "存储", cell: (row) => row.storage_type || "-" },
     {

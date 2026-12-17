@@ -22,8 +22,10 @@ class AttachmentResponse extends BaseResponse
     protected static function listFields(): array
     {
         return [
-            'id', 'category_id', 'file_name', 'file_path', 'file_size',
+            'id', 'category_id', 'file_name', 'original_name', 'file_path', 'file_size',
             'file_type', 'mime_type', 'storage_type', 'url', 'status', 'create_time',
+            // 分类名从预加载的 category 关联取，没挂分类时该键缺席，前端显示「-」
+            'category_name' => 'category.category_name',
         ];
     }
 

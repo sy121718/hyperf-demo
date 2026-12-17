@@ -43,7 +43,8 @@ class SysAttachmentModel extends BaseModel
     ];
 
     protected array $searchableFields = [
-        'file_name', 'mime_type',
+        // 列表主行显示原始文件名，搜索必须覆盖它，否则用户照着看到的名字搜不到
+        'original_name', 'file_name', 'mime_type',
     ];
 
     protected array $orderableFields = [

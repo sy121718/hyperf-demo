@@ -31,6 +31,8 @@ class GetMyList
     public function handle(AttachmentRequest $request): mixed
     {
         return $this->attachmentModel
+            // 与全量列表一致：输出分类名，前端不展示裸的 category_id
+            ->with(['category'])
             ->where('create_by', (int) currentUser('id'))
             ->filter($request->toQueryArray())
             ->when($request->search, fn ($q) => $q->whereAny($this->attachmentModel->getSearchableFields(), 'like', "%{$request->search}%"))
