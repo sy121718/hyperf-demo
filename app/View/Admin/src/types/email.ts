@@ -42,6 +42,8 @@ export interface EmailTemplateRow {
   template_type: string;
   variables: Record<string, string> | null;
   subject?: string;
+  /** 列表白名单含 content 供预览；发送记录行没有该列 */
+  content?: string;
   status?: Switch;
   create_time: string | null;
 }

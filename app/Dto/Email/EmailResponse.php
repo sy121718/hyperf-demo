@@ -35,8 +35,9 @@ class EmailResponse extends BaseResponse
             // 发送记录
             'id', 'template_id', 'subject', 'status', 'total_recipients',
             'success_count', 'failed_count', 'error_message', 'sent_time', 'create_time',
-            // 邮件模板
-            'template_name', 'template_code', 'template_type', 'variables',
+            // 邮件模板：content 供模板列表页预览正文；
+            // 发送记录表没有该列，pick 自动忽略，不影响记录出口
+            'template_name', 'template_code', 'template_type', 'variables', 'content',
         ];
     }
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Eye, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@rbac/ui/components/ui/badge";
@@ -21,6 +21,7 @@ import { ResponsiveDataList } from "@/components/shared/responsive-data-list";
 import { ListToolbar } from "@/components/shared/list-toolbar";
 import { ListDisplayControls } from "@/components/shared/list-display-controls";
 import { TemplateFormDialog } from "@/pages/notify/email/template/template-form-dialog";
+import { TemplatePreviewDialog } from "@/pages/notify/email/template/template-preview-dialog";
 import { deleteEmailTemplate, getEmailTemplates } from "@/api/email";
 import { formatDateTime } from "@/lib/format";
 import { useListState } from "@/lib/list";
@@ -34,6 +35,7 @@ export default function EmailTemplatePage() {
   const listState = useListState();
   const [formOpen, setFormOpen] = useState(false);
   const [editingRow, setEditingRow] = useState<EmailTemplateRow | undefined>(undefined);
+  const [previewRow, setPreviewRow] = useState<EmailTemplateRow | null>(null);
 
   const canCreate = usePermission("email:template-create");
   const canUpdate = usePermission("email:template-update");
@@ -77,6 +79,9 @@ export default function EmailTemplatePage() {
   /** 行操作在表格与卡片里共用 */
   const renderActions = (row: EmailTemplateRow) => (
     <RowActions>
+      <Button variant="ghost" size="icon-sm" title="预览" onClick={() => setPreviewRow(row)}>
+        <Eye />
+      </Button>
       {canUpdate ? (
         <Button
           variant="ghost"
@@ -230,6 +235,7 @@ export default function EmailTemplatePage() {
         onOpenChange={setFormOpen}
         template={editingRow}
       />
+      <TemplatePreviewDialog template={previewRow} onClose={() => setPreviewRow(null)} />
     </div>
   );
 }
