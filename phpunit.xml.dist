@@ -7,6 +7,13 @@
   </testsuites>
   <php>
     <env name="APP_ENV" value="testing" force="true"/>
+    <!--
+      测试专用库。CleanupTest 会 DROP PARTITION（DDL，事务回滚救不回来），
+      共用开发库时每次跑测试都会把库里的登录/操作日志抹掉。
+      建库与迁移：mysql -e "CREATE DATABASE hyper_test"，再
+      DB_DATABASE=hyper_test php bin/hyperf.php migrate
+    -->
+    <env name="DB_DATABASE" value="hyper_test" force="true"/>
   </php>
   <source>
     <include>

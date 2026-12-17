@@ -322,6 +322,17 @@ php bin/hyperf.php migrate --baseline
 某文件失败即停且不记录，修复后重跑从它继续。新增迁移文件须可安全执行一次，
 需支持重试的文件自身做幂等（参照 `2026_12_16` 两个迁移的写法）。
 
+**测试库**（`hyper_test`，`phpunit.xml.dist` 里用 `DB_DATABASE` 强制指定）：
+单元测试不跑在开发库 `hyper` 上。`CleanupTest` 要 DROP PARTITION（DDL，事务回滚救不回来），
+共用开发库时每次 `composer test` 都会把库里的登录/操作日志抹掉。首次搭建：
+
+```bash
+mysql -h 127.0.0.1 -uroot -proot -e "CREATE DATABASE hyper_test CHARACTER SET utf8mb4"
+DB_DATABASE=hyper_test php bin/hyperf.php migrate
+```
+
+新增迁移后同样要对 `hyper_test` 跑一次，否则用例会因缺表/缺列失败。
+
 **定时任务**（`sys_cron_job` 表，`db-cron-jobs` 每分钟扫描，界面增删改下一分钟生效）：
 
 | 任务 | 表达式 | 说明 |

@@ -58,7 +58,12 @@ jobs:
 
       # 空库从头跑一遍迁移,顺带验证 migrate 命令本身
       - name: 初始化数据库
-        run: php bin/hyperf.php migrate
+        run: |
+          php bin/hyperf.php migrate
+          # 单元测试跑在独立库上(见 phpunit.xml.dist 的 DB_DATABASE),
+          # 同样从空库建起,避免用例的 DDL 影响开发库
+          mysql -h 127.0.0.1 -uroot -proot -e "CREATE DATABASE hyper_test"
+          DB_DATABASE=hyper_test php bin/hyperf.php migrate
 
       - name: 单元测试
         run: composer test
