@@ -20,7 +20,9 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { RowActions } from "@/components/shared/row-actions";
 import { DictFormDialog } from "@/pages/system/dict/dict-form-dialog";
-import { deleteDict, getDictItems, getDictTree } from "@/api/dict";
+import { DictItemDialog } from "@/pages/system/dict/dict-item-dialog";
+import { deleteDict, deleteDictItem, getDictItems, getDictTree } from "@/api/dict";
+import type { DictItemOption } from "@/types/dict";
 import { formatDateTime } from "@/lib/format";
 import { useListState } from "@/lib/list";
 import { queryKeys } from "@/lib/query-keys";
@@ -287,28 +289,98 @@ export default function DictPage() {
 
 /** 展开行里的字典项明细，独立组件是为了让查询按需触发 */
 function DictItemsPanel({ dictId }: { dictId: number }) {
+  const queryClient = useQueryClient();
+  const [itemDialogOpen, setItemDialogOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<DictItemOption | undefined>(undefined);
+
+  const canCreateItem = usePermission("dict:itemCreate");
+  const canUpdateItem = usePermission("dict:itemUpdate");
+  const canDeleteItem = usePermission("dict:itemDelete");
+
   const { data, isLoading } = useQuery({
     queryKey: queryKeys.dict.items(dictId),
     queryFn: () => getDictItems(dictId),
     staleTime: 60_000,
   });
 
+  const removeMutation = useMutation({
+    mutationFn: deleteDictItem,
+    onSuccess: () => {
+      toast.success("字典项已删除");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dict.all });
+    },
+  });
+
   if (isLoading) {
     return <Skeleton className="h-10 w-full" />;
   }
 
-  if (!data || data.length === 0) {
-    return <p className="text-sm text-muted-foreground">该字典暂无字典项</p>;
-  }
+  const items = data ?? [];
 
   return (
-    <div className="flex flex-wrap gap-2">
-      {data.map((item) => (
-        <div key={item.id} className="rounded-md border bg-background px-2 py-1 text-xs">
-          <span className="font-medium">{item.item_label}</span>
-          <span className="ml-1.5 text-muted-foreground">{item.item_value}</span>
+    <div className="space-y-2">
+      {canCreateItem ? (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setEditingItem(undefined);
+            setItemDialogOpen(true);
+          }}
+        >
+          <Plus />
+          新增字典项
+        </Button>
+      ) : null}
+
+      {items.length === 0 ? (
+        <p className="text-sm text-muted-foreground">该字典暂无字典项</p>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {items.map((item) => (
+            <div
+              key={item.id}
+              className="flex items-center gap-1 rounded-md border bg-background py-1 pl-2 pr-1 text-xs"
+            >
+              <span className="font-medium">{item.item_label}</span>
+              <span className="text-muted-foreground">{item.item_value}</span>
+              {canUpdateItem ? (
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  title="编辑字典项"
+                  onClick={() => {
+                    setEditingItem(item);
+                    setItemDialogOpen(true);
+                  }}
+                >
+                  <Pencil />
+                </Button>
+              ) : null}
+              {canDeleteItem ? (
+                <ConfirmDialog
+                  title="删除字典项"
+                  description={`确定删除「${item.item_label}」吗？已按该值写入业务表的数据不会跟着改。`}
+                  destructive
+                  onConfirm={() => removeMutation.mutateAsync(item.id).then(() => undefined)}
+                  trigger={
+                    <Button variant="ghost" size="icon-xs" title="删除字典项">
+                      <Trash2 className="text-destructive" />
+                    </Button>
+                  }
+                />
+              ) : null}
+            </div>
+          ))}
         </div>
-      ))}
+      )}
+
+      <DictItemDialog
+        open={itemDialogOpen}
+        onOpenChange={setItemDialogOpen}
+        dictId={dictId}
+        item={editingItem}
+      />
     </div>
   );
 }

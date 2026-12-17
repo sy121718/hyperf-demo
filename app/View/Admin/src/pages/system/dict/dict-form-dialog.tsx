@@ -111,7 +111,7 @@ export function DictFormDialog({ open, onOpenChange, dictId }: DictFormDialogPro
         <DialogHeader>
           <DialogTitle>{isEdit ? "编辑字典" : "新增字典"}</DialogTitle>
           <DialogDescription>
-            字典项当前只能在后端维护，此页只管理字典主表。
+            字典项在列表行展开后单独维护，这里只管字典主表。
           </DialogDescription>
         </DialogHeader>
 

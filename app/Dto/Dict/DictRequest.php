@@ -17,7 +17,7 @@ use App\Dto\BaseRequestDto;
 /**
  * 字典模块请求参数.
  *
- * 只覆盖字典主表；字典项（sys_dict_item）当前没有独立的增删改接口。
+ * 字典主表与字典项（sys_dict_item）共用本类，用路由动作区分场景。
  */
 class DictRequest extends BaseRequestDto
 {
@@ -35,6 +35,12 @@ class DictRequest extends BaseRequestDto
     public readonly ?string $dict_type;
 
     public readonly ?int $status;
+
+    public readonly ?string $item_label;
+
+    public readonly ?string $item_value;
+
+    public readonly ?int $sort_order;
 
     public function rules(): array
     {
@@ -65,13 +71,30 @@ class DictRequest extends BaseRequestDto
             'items' => [
                 'dict_id' => 'required|integer|min:1',
             ],
+            'itemCreate' => [
+                'dict_id' => 'required|integer|min:1',
+                'item_label' => 'required|string|max:100',
+                'item_value' => 'required|string|max:100',
+                'sort_order' => 'nullable|integer|min:0',
+            ],
+            'itemUpdate' => [
+                'id' => 'required|integer|min:1',
+                'item_label' => 'nullable|string|max:100',
+                'item_value' => 'nullable|string|max:100',
+                'sort_order' => 'nullable|integer|min:0',
+            ],
+            // 单行操作：主键在路由参数里
+            'itemDelete' => [
+                'id' => 'required|integer|min:1',
+            ],
             default => [],
         };
     }
 
     protected function virtualFields(): array
     {
-        // dict_id 只用于查询字典项，不写字典主表
+        // 这两个字段都不写字典主表：id 是主键，dict_id 查询字典项与新增字典项时用，
+        // 写字典项时由 Action 显式取值塞进去
         return ['id', 'dict_id'];
     }
 }

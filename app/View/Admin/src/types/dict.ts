@@ -41,3 +41,15 @@ export interface DictItemOption {
   item_value: string;
   sort_order: number;
 }
+
+/** 字典项写操作入参：sort_order 省略时由后端按 0 处理 */
+export interface DictItemPayload {
+  item_label?: string;
+  item_value?: string;
+  sort_order?: number;
+}
+
+/** 字典项写操作回执：DictResponse::saved 只放行白名单字段，这里只剩 id */
+export interface DictItemSaved {
+  id: number;
+}

@@ -103,6 +103,10 @@ Router::addGroup('/api/', function () {
     Router::post('dict/create', 'App\Controller\System\DictController@create');
     Router::put('dict/update/{id:\d+}', 'App\Controller\System\DictController@update');
     Router::delete('dict/delete/{id:\d+}', 'App\Controller\System\DictController@delete');
+    // 字典项增删改：dict_id 走请求体（新增），主键走路由（改/删）
+    Router::post('dict/item/create', 'App\Controller\System\DictController@itemCreate');
+    Router::put('dict/item/update/{id:\d+}', 'App\Controller\System\DictController@itemUpdate');
+    Router::delete('dict/item/delete/{id:\d+}', 'App\Controller\System\DictController@itemDelete');
 
     // IP 黑名单
     Router::get('ip-blacklist/list', 'App\Controller\System\IpBlacklistController@list');

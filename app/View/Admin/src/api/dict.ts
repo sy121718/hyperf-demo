@@ -1,6 +1,8 @@
 import { http } from "@/lib/http";
 import type {
   DictItemOption,
+  DictItemPayload,
+  DictItemSaved,
   DictPayload,
   DictRow,
   DictSaved,
@@ -30,4 +32,17 @@ export function updateDict(id: number, payload: DictPayload) {
 
 export function deleteDict(id: number) {
   return http.delete<null>(`/dict/delete/${id}`);
+}
+
+/** 新增字典项：dict_id 走请求体，不放在路径里 */
+export function createDictItem(payload: DictItemPayload & { dict_id: number }) {
+  return http.post<DictItemSaved>("/dict/item/create", payload);
+}
+
+export function updateDictItem(id: number, payload: DictItemPayload) {
+  return http.put<DictItemSaved>(`/dict/item/update/${id}`, payload);
+}
+
+export function deleteDictItem(id: number) {
+  return http.delete<null>(`/dict/item/delete/${id}`);
 }

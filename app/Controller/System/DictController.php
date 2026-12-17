@@ -54,4 +54,22 @@ class DictController extends AbstractController
         container()->get(DictAction\Delete::class)->handle($request);
         return $this->success(null, '删除成功');
     }
+
+    public function itemCreate(DictRequest $request): array
+    {
+        $result = container()->get(DictAction\Item\Create::class)->handle($request);
+        return $this->success(DictResponse::saved($result), '创建成功');
+    }
+
+    public function itemUpdate(DictRequest $request): array
+    {
+        $result = container()->get(DictAction\Item\Update::class)->handle($request);
+        return $this->success(DictResponse::saved($result), '更新成功');
+    }
+
+    public function itemDelete(DictRequest $request): array
+    {
+        container()->get(DictAction\Item\Delete::class)->handle($request);
+        return $this->success(null, '删除成功');
+    }
 }
