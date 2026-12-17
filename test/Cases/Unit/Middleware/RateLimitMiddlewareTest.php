@@ -199,12 +199,59 @@ class RateLimitMiddlewareTest extends TestCase
         $redis->shouldReceive('expire')->once()->andReturn(true);
 
         $request = $this->request('POST', '/api/auth/login')
-            ->withHeader('X-Forwarded-For', '1.2.3.4, 10.0.0.1');
+            ->withHeader('X-Forwarded-For', '1.2.3.4, 10.0.0.1')
+            // remote_addr 命中受信任代理列表，clientIp 才会采信 XFF
+            ->withServerParams(['remote_addr' => '127.0.0.1']);
 
         $response = $this->sentinel();
         $result = $this->middleware($this->fullConfig(), $redis)->process($request, $this->handler($response));
 
         $this->assertSame($response, $result);
+    }
+
+    /**
+     * 直连（remote_addr 不在信任列表）时 XFF 被忽略，按 remote_addr 限流.
+     *
+     * 没有这道信任门，客户端伪造 XFF 即可绕过按 IP 的限流。
+     */
+    public function testXffIgnoredWhenProxyUntrusted(): void
+    {
+        $redis = Mockery::mock(Redis::class);
+        $redis->shouldReceive('incr')->once()->with('rate:9.9.9.9:/api/auth/login')->andReturn(1);
+        $redis->shouldReceive('expire')->once()->andReturn(true);
+
+        $request = $this->request('POST', '/api/auth/login')
+            ->withHeader('X-Forwarded-For', '1.2.3.4, 10.0.0.1')
+            ->withServerParams(['remote_addr' => '9.9.9.9']);
+
+        $response = $this->sentinel();
+        $result = $this->middleware($this->fullConfig(), $redis)->process($request, $this->handler($response));
+
+        $this->assertSame($response, $result);
+    }
+
+    /**
+     * 纯数字路径段归一化为 {id}，不同 ID 共享同一计数器.
+     *
+     * 否则攻击者轮换 /api/notice/info/1、2、3… 即可绕开按路径的限流。
+     */
+    public function testNumericSegmentsNormalizeToOneKey(): void
+    {
+        $redis = Mockery::mock(Redis::class);
+        $key = 'rate:0.0.0.0:/api/notice/info/{id}';
+        $redis->shouldReceive('incr')->twice()->with($key)->andReturn(1, 2);
+        $redis->shouldReceive('expire')->once()->andReturn(true);
+        $redis->shouldReceive('ttl')->andReturn(30);
+
+        $middleware = $this->middleware($this->fullConfig(), $redis);
+        $response = $this->sentinel();
+        $handler = $this->handler($response);
+
+        $first = $middleware->process($this->request('GET', '/api/notice/info/5'), $handler);
+        $second = $middleware->process($this->request('GET', '/api/notice/info/7'), $handler);
+
+        $this->assertSame($response, $first);
+        $this->assertSame($response, $second);
     }
 
     /**

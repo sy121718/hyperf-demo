@@ -13,6 +13,7 @@ use App\Exception\BusinessException;
 use Hyperf\Context\ApplicationContext;
 use Hyperf\Context\Context;
 use Hyperf\Context\RequestContext;
+use Hyperf\Contract\ConfigInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -96,6 +97,28 @@ function millisecond(): string
 }
 
 /**
+ * 「今日」的起止时间（北京时间日历日，换算成 UTC 字符串）.
+ *
+ * 库内时间一律 UTC（millisecond() 口径），但「今日」是面向用户的
+ * 日历概念：后台用户在北京时间 0-8 点操作时，若按 PHP 默认的 UTC
+ * 日界统计，当天上午的记录会被算进「昨天」。这里按 Asia/Shanghai
+ * 取日界再换算回 UTC，供仪表盘「今日」类统计使用。
+ *
+ * @return array{0: string, 1: string} [今日零时, 今日 23:59:59.999]，均为 UTC 字符串
+ */
+function todayRange(): array
+{
+    $tz = new DateTimeZone('Asia/Shanghai');
+    $utc = new DateTimeZone('UTC');
+
+    $start = (new DateTimeImmutable('today', $tz))->setTimezone($utc);
+    // 注意：'-0.001 second' 会被 DateTime 解析成 +1 秒，必须用 '-1 millisecond'
+    $end = (new DateTimeImmutable('today', $tz))->modify('+1 day')->modify('-1 millisecond')->setTimezone($utc);
+
+    return [$start->format('Y-m-d H:i:s.v'), $end->format('Y-m-d H:i:s.v')];
+}
+
+/**
  * JWT token 的 SHA-256 哈希（64 位小写十六进制）.
  *
  * 会话表只存哈希不存明文：明文 token 随每个请求携带，库泄露等于
@@ -111,9 +134,10 @@ function tokenHash(string $token): string
 /**
  * 获取客户端真实 IP.
  *
- * 反向代理后 remote_addr 是代理 IP，优先取 X-Forwarded-For 首段，
- * 与 RecordOperation 的口径保持一致。无代理场景下 XFF 可被伪造，
- * 后台系统接受该权衡；需要更强保证时应在网关层剥离外部 XFF。
+ * 反向代理后 remote_addr 是代理 IP，但 XFF 是否可信取决于直连方
+ * 是否为受信任代理（config/autoload/trusted_proxy.php）：不设信任
+ * 门时客户端可伪造 XFF 绕过 IP 黑名单与限流。remote_addr 命中
+ * 信任列表才取 XFF 首段，否则直接采信 remote_addr。
  *
  * @param null|ServerRequestInterface $request 显式指定请求（如异步上下文），缺省取当前协程
  */
@@ -124,12 +148,15 @@ function clientIp(?ServerRequestInterface $request = null): string
         return '0.0.0.0';
     }
 
+    $remoteAddr = (string) ($request->getServerParams()['remote_addr'] ?? '0.0.0.0');
+
+    $trusted = (array) container()->get(ConfigInterface::class)->get('trusted_proxy.trusted', []);
     $xff = $request->getHeaderLine('X-Forwarded-For');
-    if ($xff !== '') {
+    if ($xff !== '' && in_array($remoteAddr, $trusted, true)) {
         return trim(explode(',', $xff)[0]);
     }
 
-    return (string) ($request->getServerParams()['remote_addr'] ?? '0.0.0.0');
+    return $remoteAddr;
 }
 
 /**

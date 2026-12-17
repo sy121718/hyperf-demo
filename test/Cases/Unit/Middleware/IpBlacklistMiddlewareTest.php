@@ -136,6 +136,9 @@ class IpBlacklistMiddlewareTest extends TestCase
 
     private function request(string $ip): Request
     {
-        return (new Request('GET', '/api/auth/login'))->withHeader('X-Forwarded-For', $ip);
+        // remote_addr 须命中受信任代理列表，clientIp 才会采信 XFF
+        return (new Request('GET', '/api/auth/login'))
+            ->withHeader('X-Forwarded-For', $ip)
+            ->withServerParams(['remote_addr' => '127.0.0.1']);
     }
 }

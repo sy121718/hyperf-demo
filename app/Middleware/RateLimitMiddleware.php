@@ -48,7 +48,7 @@ class RateLimitMiddleware implements MiddlewareInterface
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $path = $request->getUri()->getPath();
+        $path = $this->normalizePath($request->getUri()->getPath());
         if (! str_starts_with($path, '/api/')) {
             return $handler->handle($request);
         }
@@ -88,6 +88,19 @@ class RateLimitMiddleware implements MiddlewareInterface
         }
 
         return $handler->handle($request);
+    }
+
+    /**
+     * 路径归一化：纯数字段替换为 {id}.
+     *
+     * 不归一化的话 /api/notice/info/1 与 /api/notice/info/2 各自计数，
+     * 攻击者轮换 ID 即可绕开按路径的限流；归一化后同一路由的所有
+     * ID 共享一个计数器。规则配置仍是路径精确匹配，现有规则都是
+     * 无参数路由，归一化后的路径照样命中。
+     */
+    private function normalizePath(string $path): string
+    {
+        return preg_replace('#/\d+(?=/|$)#', '/{id}', $path) ?? $path;
     }
 
     /**

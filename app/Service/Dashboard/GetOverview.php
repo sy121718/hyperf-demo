@@ -181,7 +181,7 @@ class GetOverview
     }
 
     /**
-     * 今日条数，按 UTC 自然日切分（与写入时的时间口径一致）.
+     * 今日条数，按北京时间日历日切分（todayRange 换算成 UTC 后比较）.
      *
      * @param string $timeColumn 各日志表的时间列名不同：操作日志用 create_time，
      *                           登录日志用 login_time
@@ -189,8 +189,7 @@ class GetOverview
      */
     private function todayCount(mixed $model, string $timeColumn, array $conditions = []): int
     {
-        $start = date('Y-m-d 00:00:00.000');
-        $end = date('Y-m-d 23:59:59.999');
+        [$start, $end] = todayRange();
 
         return (int) $model->query()
             ->where($timeColumn, '>=', $start)
