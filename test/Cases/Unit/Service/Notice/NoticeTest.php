@@ -559,9 +559,10 @@ class NoticeTest extends TestCase
 
     public function testBatchPushEmptyNoticeId(): void
     {
-        $targetModel = Mockery::mock(NoticeTargetModel::class);
-
-        $action = new BatchPushToUsers($targetModel);
+        $action = new BatchPushToUsers(
+            Mockery::mock(NoticeModel::class),
+            Mockery::mock(NoticeTargetModel::class),
+        );
 
         $this->expectException(BusinessException::class);
         $action->handle(NoticeRequest::fromArray(['notice_id' => 0, 'target_users' => [1]]));
@@ -569,23 +570,78 @@ class NoticeTest extends TestCase
 
     public function testBatchPushEmptyUsers(): void
     {
-        $targetModel = Mockery::mock(NoticeTargetModel::class);
-
-        $action = new BatchPushToUsers($targetModel);
+        $action = new BatchPushToUsers(
+            Mockery::mock(NoticeModel::class),
+            Mockery::mock(NoticeTargetModel::class),
+        );
 
         $this->expectException(BusinessException::class);
         $action->handle(NoticeRequest::fromArray(['notice_id' => 1, 'target_users' => []]));
     }
 
-    public function testBatchPushSuccess(): void
+    /**
+     * 追加推送只写入新用户：已有目标与请求内重复都不产生新行.
+     */
+    public function testBatchPushSuccessSkipsExistingAndDuplicates(): void
     {
-        $targetModel = Mockery::mock(NoticeTargetModel::class);
-        $targetModel->shouldReceive('insert')->once()->andReturn(true);
+        $notice = Mockery::mock(NoticeModel::class)->makePartial();
+        $noticeModel = Mockery::mock(NoticeModel::class);
+        $noticeModel->shouldReceive('findOrNotFound')->with(1, '通知')->andReturn($notice);
 
-        $action = new BatchPushToUsers($targetModel);
+        $targetModel = Mockery::mock(NoticeTargetModel::class);
+        $targetModel->shouldReceive('where->where->get')->once()->andReturn(
+            new Collection([['notice_id' => 1, 'target_type' => 4, 'target_id' => 2]])
+        );
+        $targetModel->shouldReceive('insert')->once()->with(Mockery::on(function (array $rows): bool {
+            // 已有用户 2 被跳过，只剩 1 和 3
+            $ids = array_column($rows, 'target_id');
+            return count($rows) === 2 && $ids === [1, 3];
+        }))->andReturn(true);
+
+        $action = new BatchPushToUsers($noticeModel, $targetModel);
         $result = $action->handle(NoticeRequest::fromArray(['notice_id' => 1, 'target_users' => [1, 2, 3]]));
 
-        $this->assertEquals(3, $result);
+        $this->assertSame(2, $result);
+    }
+
+    /**
+     * 全部重复时直接报错，不写库也不回「成功 0 人」.
+     */
+    public function testBatchPushAllDuplicatesFails(): void
+    {
+        $notice = Mockery::mock(NoticeModel::class)->makePartial();
+        $noticeModel = Mockery::mock(NoticeModel::class);
+        $noticeModel->shouldReceive('findOrNotFound')->with(1, '通知')->andReturn($notice);
+
+        $targetModel = Mockery::mock(NoticeTargetModel::class);
+        $targetModel->shouldReceive('where->where->get')->once()->andReturn(
+            new Collection([
+                ['notice_id' => 1, 'target_type' => 4, 'target_id' => 1],
+                ['notice_id' => 1, 'target_type' => 4, 'target_id' => 2],
+            ])
+        );
+        $targetModel->shouldNotReceive('insert');
+
+        $action = new BatchPushToUsers($noticeModel, $targetModel);
+
+        $this->expectException(BusinessException::class);
+        $action->handle(NoticeRequest::fromArray(['notice_id' => 1, 'target_users' => [1, 2]]));
+    }
+
+    /**
+     * 公告不存在时报错：目标表无外键，不做存在性校验会留下孤儿行.
+     */
+    public function testBatchPushNoticeNotFound(): void
+    {
+        $noticeModel = Mockery::mock(NoticeModel::class);
+        $noticeModel->shouldReceive('findOrNotFound')
+            ->with(999, '通知')
+            ->andThrow(new BusinessException(404, '通知不存在'));
+
+        $action = new BatchPushToUsers($noticeModel, Mockery::mock(NoticeTargetModel::class));
+
+        $this->expectException(BusinessException::class);
+        $action->handle(NoticeRequest::fromArray(['notice_id' => 999, 'target_users' => [1]]));
     }
 
     // ==================== Withdraw ====================

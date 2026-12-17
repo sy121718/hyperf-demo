@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChartColumn, Eye, Megaphone, Pencil, Plus, Trash2, Undo2, Users } from "lucide-react";
+import { ChartColumn, Eye, Megaphone, Pencil, Plus, Send, Trash2, Undo2, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@rbac/ui/components/ui/button";
@@ -23,6 +23,7 @@ import { ListDisplayControls } from "@/components/shared/list-display-controls";
 import { NoticeFormDialog } from "@/pages/notify/notice/notice-form-dialog";
 import { NoticePreviewDialog } from "@/pages/notify/notice/notice-preview-dialog";
 import { NoticeTargetsDialog } from "@/pages/notify/notice/notice-targets-dialog";
+import { NoticeBatchPushDialog } from "@/pages/notify/notice/notice-batch-push-dialog";
 import { NoticeStatisticsDialog } from "@/pages/notify/notice/notice-statistics-dialog";
 import ForbiddenPage from "@/pages/forbidden";
 import {
@@ -62,6 +63,7 @@ export default function NoticePage() {
   const [editingId, setEditingId] = useState<number | undefined>(undefined);
   const [previewId, setPreviewId] = useState<number | null>(null);
   const [targetsRow, setTargetsRow] = useState<NoticeRow | null>(null);
+  const [pushRow, setPushRow] = useState<NoticeRow | null>(null);
   const [statOpen, setStatOpen] = useState(false);
 
   // 「全部」与「我的」是两个独立权限点，只有全量权限才显示切换
@@ -73,6 +75,7 @@ export default function NoticePage() {
   const canPublish = usePermission("notice:publish");
   const canWithdraw = usePermission("notice:withdraw");
   const canSetTargets = usePermission("notice:setTargets");
+  const canBatchPush = usePermission("notice:batch-push");
   const canViewStatistics = usePermission("notice:statistics");
 
   const effectiveScope: ListScope = canViewAll ? scope : "mine";
@@ -136,6 +139,16 @@ export default function NoticePage() {
           onClick={() => setTargetsRow(row)}
         >
           <Users />
+        </Button>
+      ) : null}
+      {canBatchPush ? (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          title="批量推送"
+          onClick={() => setPushRow(row)}
+        >
+          <Send />
         </Button>
       ) : null}
       {canUpdate ? (
@@ -361,6 +374,16 @@ export default function NoticePage() {
         }}
         noticeId={targetsRow?.id ?? null}
         noticeTitle={targetsRow?.title}
+      />
+      <NoticeBatchPushDialog
+        open={pushRow !== null}
+        onOpenChange={(next) => {
+          if (!next) {
+            setPushRow(null);
+          }
+        }}
+        noticeId={pushRow?.id ?? null}
+        noticeTitle={pushRow?.title}
       />
       <NoticeStatisticsDialog open={statOpen} onOpenChange={setStatOpen} />
     </div>
