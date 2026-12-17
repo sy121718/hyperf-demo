@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, Pencil, Plus, ShieldOff, ShieldCheck, Trash2 } from "lucide-react";
+import { KeyRound, Pencil, Plus, ShieldOff, ShieldCheck, Trash2, UserCog } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@rbac/ui/components/ui/button";
@@ -20,6 +20,7 @@ import { ResponsiveDataList } from "@/components/shared/responsive-data-list";
 import { ListToolbar } from "@/components/shared/list-toolbar";
 import { ListDisplayControls } from "@/components/shared/list-display-controls";
 import { AdminFormDialog } from "@/pages/system/admin/admin-form-dialog";
+import { AdminRoleDialog } from "@/pages/system/admin/admin-role-dialog";
 import { ResetPasswordDialog } from "@/pages/system/admin/reset-password-dialog";
 import { banAdmin, deleteAdmin, getAdminList, unbanAdmin } from "@/api/admin";
 import { formatDateTime } from "@/lib/format";
@@ -35,12 +36,14 @@ export default function AdminPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | undefined>(undefined);
   const [resetTarget, setResetTarget] = useState<AdminRow | null>(null);
+  const [roleTarget, setRoleTarget] = useState<AdminRow | null>(null);
 
   const canCreate = usePermission("admin:create");
   const canUpdate = usePermission("admin:update");
   const canDelete = usePermission("admin:delete");
   const canReset = usePermission("admin:resetPassword");
   const canBan = usePermission("admin:ban");
+  const canAssignRoles = usePermission("admin:assignRoles");
 
   // 桌面端服务端分页、手机端无限滚动，同一份筛选参数
   const { items, total, loading, error, onRetry, refreshing, loadingMore, hasNextPage, sentinelRef, isMobile, display } =
@@ -95,6 +98,16 @@ export default function AdminPage() {
           onClick={() => setResetTarget(row)}
         >
           <KeyRound />
+        </Button>
+      ) : null}
+      {canAssignRoles && row.is_admin !== 1 ? (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          title="分配角色"
+          onClick={() => setRoleTarget(row)}
+        >
+          <UserCog />
         </Button>
       ) : null}
       {canBan && row.is_admin !== 1 ? (
@@ -256,6 +269,18 @@ export default function AdminPage() {
       </section>
 
       <AdminFormDialog open={formOpen} onOpenChange={setFormOpen} adminId={editingId} />
+
+      {roleTarget ? (
+        <AdminRoleDialog
+          open={roleTarget !== null}
+          onOpenChange={(open) => {
+            if (!open) {
+              setRoleTarget(null);
+            }
+          }}
+          adminId={roleTarget.id}
+        />
+      ) : null}
 
       {resetTarget ? (
         <ResetPasswordDialog

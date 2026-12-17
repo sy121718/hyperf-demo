@@ -59,6 +59,19 @@ export function getAdminRoles(id: number) {
   return http.get<AdminRolesResult>(`/admin/roles/${id}`);
 }
 
+/**
+ * 整体替换管理员的角色。
+ *
+ * 后端 AssignRoles 以 admin_code 为关联键（新建管理员的 admin_code 是随机串，
+ * 不等于 username），且要求 role_codes 非空——清空角色要走删除管理员，不是这里。
+ */
+export function assignAdminRoles(adminCode: string, roleCodes: string[]) {
+  return http.post<null>("/admin/assign-roles", {
+    admin_code: adminCode,
+    role_codes: roleCodes,
+  });
+}
+
 export function getAdminPermissions(id: number) {
   return http.get<AdminPermissionsResult>(`/admin/permissions/${id}`);
 }
