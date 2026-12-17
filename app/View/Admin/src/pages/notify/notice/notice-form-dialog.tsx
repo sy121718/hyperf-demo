@@ -26,6 +26,7 @@ import {
 import { FormField } from "@/components/shared/form-field";
 import { createNotice, getNoticeInfo, updateNotice } from "@/api/notice";
 import { queryKeys } from "@/lib/query-keys";
+import { NOTICE_TYPE, NOTICE_TYPE_LABELS } from "@/types/notice";
 
 /**
  * 公告表单。
@@ -173,9 +174,11 @@ export function NoticeFormDialog({ open, onOpenChange, noticeId }: NoticeFormDia
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="1">通知</SelectItem>
-                  <SelectItem value="2">公告</SelectItem>
-                  <SelectItem value="3">警告</SelectItem>
+                  {Object.entries(NOTICE_TYPE).map(([name, value]) => (
+                    <SelectItem key={name} value={String(value)}>
+                      {NOTICE_TYPE_LABELS[value]}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </FormField>

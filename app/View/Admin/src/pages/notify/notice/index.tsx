@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Eye, Megaphone, Pencil, Plus, Trash2, Undo2, Users } from "lucide-react";
+import { ChartColumn, Eye, Megaphone, Pencil, Plus, Trash2, Undo2, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@rbac/ui/components/ui/button";
@@ -23,6 +23,7 @@ import { ListDisplayControls } from "@/components/shared/list-display-controls";
 import { NoticeFormDialog } from "@/pages/notify/notice/notice-form-dialog";
 import { NoticePreviewDialog } from "@/pages/notify/notice/notice-preview-dialog";
 import { NoticeTargetsDialog } from "@/pages/notify/notice/notice-targets-dialog";
+import { NoticeStatisticsDialog } from "@/pages/notify/notice/notice-statistics-dialog";
 import ForbiddenPage from "@/pages/forbidden";
 import {
   deleteNotice,
@@ -35,7 +36,13 @@ import { useListState } from "@/lib/list";
 import { queryKeys } from "@/lib/query-keys";
 import { usePermission } from "@/lib/permission";
 import { useResponsiveList } from "@/lib/use-responsive-list";
-import { NOTICE_STATUS, NOTICE_STATUS_LABELS, type NoticeRow } from "@/types/notice";
+import {
+  NOTICE_STATUS,
+  NOTICE_STATUS_LABELS,
+  NOTICE_TYPE,
+  NOTICE_TYPE_LABELS,
+  type NoticeRow,
+} from "@/types/notice";
 
 function StatusBadge({ status }: { status: number }) {
   const variant =
@@ -55,6 +62,7 @@ export default function NoticePage() {
   const [editingId, setEditingId] = useState<number | undefined>(undefined);
   const [previewId, setPreviewId] = useState<number | null>(null);
   const [targetsRow, setTargetsRow] = useState<NoticeRow | null>(null);
+  const [statOpen, setStatOpen] = useState(false);
 
   // 「全部」与「我的」是两个独立权限点，只有全量权限才显示切换
   const canViewAll = usePermission("notice:list");
@@ -65,6 +73,7 @@ export default function NoticePage() {
   const canPublish = usePermission("notice:publish");
   const canWithdraw = usePermission("notice:withdraw");
   const canSetTargets = usePermission("notice:setTargets");
+  const canViewStatistics = usePermission("notice:statistics");
 
   const effectiveScope: ListScope = canViewAll ? scope : "mine";
 
@@ -219,7 +228,6 @@ export default function NoticePage() {
 
   const filters = (
     <>
-      {/* 类型取值与新建表单保持一致：1 通知 / 2 公告 / 3 警告 */}
       <Select
         value={String(listState.filters.notice_type ?? "all")}
         onValueChange={(value) =>
@@ -231,9 +239,11 @@ export default function NoticePage() {
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="all">全部类型</SelectItem>
-          <SelectItem value="1">通知</SelectItem>
-          <SelectItem value="2">公告</SelectItem>
-          <SelectItem value="3">警告</SelectItem>
+          {Object.entries(NOTICE_TYPE).map(([name, value]) => (
+            <SelectItem key={name} value={String(value)}>
+              {NOTICE_TYPE_LABELS[value]}
+            </SelectItem>
+          ))}
         </SelectContent>
       </Select>
       <Select
@@ -296,6 +306,14 @@ export default function NoticePage() {
         filters={filters}
         onReset={listState.reset}
         hasActiveFilters={hasActiveFilters}
+        actions={
+          canViewStatistics ? (
+            <Button variant="outline" onClick={() => setStatOpen(true)}>
+              <ChartColumn />
+              统计
+            </Button>
+          ) : null
+        }
         summary={<Badge variant="secondary">共 {total} 条</Badge>}
         displayControls={<ListDisplayControls columns={columns} display={display} />}
         leading={
@@ -344,6 +362,7 @@ export default function NoticePage() {
         noticeId={targetsRow?.id ?? null}
         noticeTitle={targetsRow?.title}
       />
+      <NoticeStatisticsDialog open={statOpen} onOpenChange={setStatOpen} />
     </div>
   );
 }

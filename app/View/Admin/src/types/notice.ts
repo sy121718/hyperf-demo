@@ -13,6 +13,19 @@ export const NOTICE_STATUS_LABELS: Record<number, string> = {
   [NOTICE_STATUS.WITHDRAWN]: "已撤回",
 };
 
+/** 公告类型：1 通知 / 2 公告 / 3 警告（与新建表单、列表筛选同一套取值） */
+export const NOTICE_TYPE = {
+  NOTIFY: 1,
+  ANNOUNCEMENT: 2,
+  WARNING: 3,
+} as const;
+
+export const NOTICE_TYPE_LABELS: Record<number, string> = {
+  [NOTICE_TYPE.NOTIFY]: "通知",
+  [NOTICE_TYPE.ANNOUNCEMENT]: "公告",
+  [NOTICE_TYPE.WARNING]: "警告",
+};
+
 /** 公告行（NoticeResponse::listFields） */
 export interface NoticeRow {
   id: number;
