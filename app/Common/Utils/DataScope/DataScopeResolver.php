@@ -253,6 +253,8 @@ class DataScopeResolver
             return [];
         }
 
-        return $admin->roles()->where('status', 1)->pluck('id')->all();
+        // sys_role 与 sys_admin_role 都有 id / status 列，联表查询必须带表前缀，
+        // 否则 MySQL 报 Column 'id' in field list is ambiguous
+        return $admin->roles()->where('sys_role.status', 1)->pluck('sys_role.id')->all();
     }
 }

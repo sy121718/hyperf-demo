@@ -286,9 +286,11 @@ class DataScopeResolverTest extends TestCase
      */
     private function mockUserRoles(array $roleIds): void
     {
+        // sys_role 与 sys_admin_role 同名列（id / status）联表会歧义，
+        // 查询必须带 sys_role. 前缀，这里按限定列名断言
         $relation = Mockery::mock();
-        $relation->shouldReceive('where')->with('status', 1)->andReturnSelf();
-        $relation->shouldReceive('pluck')->with('id')->andReturn(new Collection($roleIds));
+        $relation->shouldReceive('where')->with('sys_role.status', 1)->andReturnSelf();
+        $relation->shouldReceive('pluck')->with('sys_role.id')->andReturn(new Collection($roleIds));
 
         $admin = Mockery::mock(stdClass::class);
         $admin->shouldReceive('roles')->andReturn($relation);
