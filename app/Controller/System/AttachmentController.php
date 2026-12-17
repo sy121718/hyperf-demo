@@ -15,6 +15,8 @@ namespace App\Controller\System;
 use App\Controller\AbstractController;
 use App\Dto\Attachment\AttachmentRequest;
 use App\Dto\Attachment\AttachmentResponse;
+use App\Dto\Attachment\FileCategoryRequest;
+use App\Dto\Attachment\FileCategoryResponse;
 use App\Service\Attachment as AttachmentAction;
 
 class AttachmentController extends AbstractController
@@ -55,6 +57,30 @@ class AttachmentController extends AbstractController
     public function delete(AttachmentRequest $request): array
     {
         container()->get(AttachmentAction\Delete::class)->handle($request);
+        return $this->success(null, '删除成功');
+    }
+
+    public function categoryList(FileCategoryRequest $request): array
+    {
+        $result = container()->get(AttachmentAction\Category\GetList::class)->handle($request);
+        return $this->success(FileCategoryResponse::page($result), '获取成功');
+    }
+
+    public function categoryCreate(FileCategoryRequest $request): array
+    {
+        $result = container()->get(AttachmentAction\Category\Create::class)->handle($request);
+        return $this->success(FileCategoryResponse::saved($result), '创建成功');
+    }
+
+    public function categoryUpdate(FileCategoryRequest $request): array
+    {
+        $result = container()->get(AttachmentAction\Category\Update::class)->handle($request);
+        return $this->success(FileCategoryResponse::saved($result), '更新成功');
+    }
+
+    public function categoryDelete(FileCategoryRequest $request): array
+    {
+        container()->get(AttachmentAction\Category\Delete::class)->handle($request);
         return $this->success(null, '删除成功');
     }
 }

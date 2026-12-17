@@ -43,6 +43,10 @@ export const queryKeys = {
     all: ["attachment"] as const,
     list: (scope: string, params: ListQuery) => ["attachment", scope, params] as const,
   },
+  fileCategory: {
+    all: ["file-category"] as const,
+    list: (params: ListQuery) => ["file-category", "list", params] as const,
+  },
   cronJob: {
     all: ["cron-job"] as const,
     list: (params: ListQuery) => ["cron-job", "list", params] as const,

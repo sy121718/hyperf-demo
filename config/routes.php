@@ -122,6 +122,12 @@ Router::addGroup('/api/', function () {
     Router::put('attachment/update/{id:\d+}', 'App\Controller\System\AttachmentController@update');
     Router::delete('attachment/delete/{id:\d+}', 'App\Controller\System\AttachmentController@delete');
 
+    // 附件分类：category_id 的维护入口，上传/编辑附件时按分类归档
+    Router::get('attachment/category/list', 'App\Controller\System\AttachmentController@categoryList');
+    Router::post('attachment/category/create', 'App\Controller\System\AttachmentController@categoryCreate');
+    Router::put('attachment/category/update/{id:\d+}', 'App\Controller\System\AttachmentController@categoryUpdate');
+    Router::delete('attachment/category/delete/{id:\d+}', 'App\Controller\System\AttachmentController@categoryDelete');
+
     // 定时任务
     Router::get('cron-job/list', 'App\Controller\System\CronJobController@list');
     Router::get('cron-job/info/{id:\d+}', 'App\Controller\System\CronJobController@info');

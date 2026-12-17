@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileUp, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -12,8 +12,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@rbac/ui/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@rbac/ui/components/ui/select";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { uploadAttachmentFile } from "@/api/attachment";
+import { getFileCategoryList } from "@/api/file-category";
 import { queryKeys } from "@/lib/query-keys";
 import { formatFileSize } from "@/lib/format";
 
@@ -68,17 +76,29 @@ export function UploadAttachmentDialog({
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  // 空串表示不指定分类；后端 category_id 为 nullable，缺省即可
+  const [categoryId, setCategoryId] = useState<string>("");
+
+  // 分类候选只在弹窗打开时拉取，关闭状态不占请求
+  const { data: categoryPage } = useQuery({
+    queryKey: queryKeys.fileCategory.list({ limit: 100 }),
+    queryFn: () => getFileCategoryList({ limit: 100 }),
+    enabled: open,
+  });
+  const categories = categoryPage?.list ?? [];
 
   const reset = () => {
     setFile(null);
     setFileError(null);
+    setCategoryId("");
     if (inputRef.current) {
       inputRef.current.value = "";
     }
   };
 
   const mutation = useMutation({
-    mutationFn: (selected: File) => uploadAttachmentFile(selected),
+    mutationFn: (selected: File) =>
+      uploadAttachmentFile(selected, categoryId === "" ? undefined : Number(categoryId)),
     onSuccess: () => {
       toast.success("文件上传成功");
       void queryClient.invalidateQueries({ queryKey: queryKeys.attachment.all });
@@ -158,6 +178,24 @@ export function UploadAttachmentDialog({
 
           {fileError !== null ? (
             <p className="text-sm text-destructive">{fileError}</p>
+          ) : null}
+
+          {categories.length > 0 ? (
+            <div className="space-y-1.5">
+              <p className="text-sm font-medium">所属分类</p>
+              <Select value={categoryId} onValueChange={setCategoryId}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="不指定分类" />
+                </SelectTrigger>
+                <SelectContent>
+                  {categories.map((category) => (
+                    <SelectItem key={category.id} value={String(category.id)}>
+                      {category.category_name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           ) : null}
         </div>
 
