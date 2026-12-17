@@ -9,7 +9,6 @@ import {
   SelectValue,
 } from "@rbac/ui/components/ui/select";
 import { PageHeader } from "@/components/shared/page-header";
-import { StatusBadge } from "@/components/shared/status-badge";
 import { ListScopeTabs, type ListScope } from "@/components/shared/list-scope-tabs";
 import type { DataTableColumn } from "@/components/shared/data-table";
 import { ResponsiveDataList } from "@/components/shared/responsive-data-list";
@@ -55,7 +54,13 @@ export default function LoginLogPage() {
       key: "status",
       header: "结果",
       mobile: "badge",
-      cell: (row) => <StatusBadge status={row.status} />,
+      // 登录结果是成功/失败，不是启用/禁用，StatusBadge 的文案对不上
+      cell: (row) =>
+        row.status === 1 ? (
+          <Badge variant="secondary">成功</Badge>
+        ) : (
+          <Badge variant="destructive">失败</Badge>
+        ),
     },
     {
       key: "ip_address",
