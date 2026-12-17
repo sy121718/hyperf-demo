@@ -467,10 +467,12 @@ class NoticeTest extends TestCase
 
         $noticeModel = Mockery::mock(NoticeModel::class);
         $noticeModel->shouldReceive('findOrNotFound')->with(1, '通知')->andReturn($notice);
+        // 事务内先锁公告行，串行化并发替换
+        $noticeModel->shouldReceive('where->lockForUpdate->first')->once()->andReturn($notice);
 
         $targetModel = Mockery::mock(NoticeTargetModel::class);
         $targetModel->shouldReceive('where->delete')->once();
-        $targetModel->shouldReceive('insert')->once()->andReturn(true);
+        $targetModel->shouldReceive('insertOrIgnore')->once()->andReturn(1);
 
         $action = new SetTargets($noticeModel, $targetModel);
         $this->assertTrue($action->handle(NoticeRequest::fromArray(['id' => 1, 'target_type' => 1])));
@@ -482,12 +484,13 @@ class NoticeTest extends TestCase
 
         $noticeModel = Mockery::mock(NoticeModel::class);
         $noticeModel->shouldReceive('findOrNotFound')->with(1, '通知')->andReturn($notice);
+        $noticeModel->shouldReceive('where->lockForUpdate->first')->once()->andReturn($notice);
 
         $targetModel = Mockery::mock(NoticeTargetModel::class);
         $targetModel->shouldReceive('where->delete')->once();
-        $targetModel->shouldReceive('insert')->once()->with(Mockery::on(function ($arg) {
+        $targetModel->shouldReceive('insertOrIgnore')->once()->with(Mockery::on(function ($arg) {
             return count($arg) === 2;
-        }))->andReturn(true);
+        }))->andReturn(2);
 
         $action = new SetTargets($noticeModel, $targetModel);
         $this->assertTrue($action->handle(NoticeRequest::fromArray([
@@ -495,6 +498,24 @@ class NoticeTest extends TestCase
             'target_type' => 4,
             'target_ids' => [1, 2],
         ])));
+    }
+
+    /**
+     * 事务内锁行返回空：公告在存在性校验之后被并发删除，报 404 而非留孤儿行.
+     */
+    public function testSetTargetsNoticeDeletedDuringTransaction(): void
+    {
+        $noticeModel = Mockery::mock(NoticeModel::class);
+        $noticeModel->shouldReceive('findOrNotFound')->with(1, '通知')->andReturn(Mockery::mock(NoticeModel::class)->makePartial());
+        $noticeModel->shouldReceive('where->lockForUpdate->first')->once()->andReturnNull();
+
+        $targetModel = Mockery::mock(NoticeTargetModel::class);
+        $targetModel->shouldNotReceive('where');
+
+        $action = new SetTargets($noticeModel, $targetModel);
+
+        $this->expectException(BusinessException::class);
+        $action->handle(NoticeRequest::fromArray(['id' => 1, 'target_type' => 1]));
     }
 
     // ==================== GetTargets ====================
