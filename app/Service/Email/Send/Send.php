@@ -33,6 +33,7 @@ class Send
         protected EmailSendRecipientModel $recipientModel,
         protected DriverFactory $driverFactory,
         protected StdoutLoggerInterface $logger,
+        protected TemplateRenderer $renderer,
     ) {
     }
 
@@ -41,14 +42,20 @@ class Send
         $toList = $request->recipients();
         empty($toList) && paramError('收件人不能为空');
 
+        // 发送方提供的变量值先替换进主题与正文：与收件人上下文无关的
+        // 全局变量（通知标题、重置时间等）在这里落地；留空的键不替换，
+        // 收件人级变量（name/username 等）仍由 SendPending 按人替换
+        $subject = $this->renderer->render((string) $request->subject, $request->variables ?? []);
+        $content = $this->renderer->render((string) $request->content, $request->variables ?? []);
+
         // 幂等防重：按钮 pending 禁用前双击竞态、或响应慢时重复提交，
         // 会创建两条记录、收件人收到两封。窗口内已有同主题同正文同收件人
         // 数的 PENDING 记录时直接复用；已发出（非 PENDING）的不动，
         // 保证「再发一次相同内容」仍然有效。毫秒级并发竞态不在本窗口覆盖范围
         $existing = $this->recordModel
             ->where('status', EmailRecordStatus::PENDING)
-            ->where('subject', (string) $request->subject)
-            ->where('content', (string) $request->content)
+            ->where('subject', $subject)
+            ->where('content', $content)
             ->where('total_recipients', count($toList))
             ->where('create_time', '>=', date('Y-m-d H:i:s.v', time() - self::DEDUP_WINDOW_SECONDS))
             ->first();
@@ -63,6 +70,10 @@ class Send
         Db::beginTransaction();
         try {
             $dbData = $request->toDbArrayFiltered();
+            // 变量值只用于渲染，记录表没有这一列；落库的是渲染后的主题与正文
+            unset($dbData['variables']);
+            $dbData['subject'] = $subject;
+            $dbData['content'] = $content;
             $dbData['status'] = EmailRecordStatus::PENDING;
             $dbData['total_recipients'] = count($toList);
             $dbData['success_count'] = 0;

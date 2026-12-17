@@ -17,11 +17,13 @@ use App\Common\Enum\EmailRecordStatus;
 use App\Dto\Email\EmailRequest;
 use App\Exception\BusinessException;
 use App\Job\SendPendingEmailJob;
+use App\Model\Admin\SysAdminModel;
 use App\Model\Notify\EmailSendRecipientModel;
 use App\Model\Notify\EmailSendRecordModel;
 use App\Model\Notify\EmailTemplateModel;
 use App\Service\Email\Send\MailerFactory;
 use App\Service\Email\Send\Send;
+use App\Service\Email\Send\TemplateRenderer;
 use App\Service\Email\Send\Test as TestSend;
 use App\Service\Email\Template\Create;
 use App\Service\Email\Template\Delete;
@@ -131,7 +133,7 @@ class EmailTest extends TestCase
         $recordModel = Mockery::mock(EmailSendRecordModel::class);
         $recipientModel = Mockery::mock(EmailSendRecipientModel::class);
 
-        $action = new Send($recordModel, $recipientModel, $this->queueFactory(), $this->logger());
+        $action = new Send($recordModel, $recipientModel, $this->queueFactory(), $this->logger(), $this->renderer());
 
         $this->expectException(BusinessException::class);
         $this->expectExceptionMessage('收件人不能为空');
@@ -178,7 +180,7 @@ class EmailTest extends TestCase
                 && $rows[0]['record_id'] === 7
         )->andReturn(true);
 
-        $result = (new Send($recordModel, $recipientModel, $this->queueFactory(true), $this->logger()))
+        $result = (new Send($recordModel, $recipientModel, $this->queueFactory(true), $this->logger(), $this->renderer()))
             ->handle(EmailRequest::fromArray([
                 'subject' => '测试',
                 'content' => '内容',
@@ -204,7 +206,7 @@ class EmailTest extends TestCase
         $recipientModel = Mockery::mock(EmailSendRecipientModel::class);
         $recipientModel->shouldNotReceive('insert');
 
-        $result = (new Send($recordModel, $recipientModel, $this->queueFactory(), $this->logger()))
+        $result = (new Send($recordModel, $recipientModel, $this->queueFactory(), $this->logger(), $this->renderer()))
             ->handle(EmailRequest::fromArray([
                 'subject' => '测试',
                 'content' => '内容',
@@ -213,6 +215,37 @@ class EmailTest extends TestCase
 
         $this->assertSame(42, $result['record_id']);
         $this->assertSame(1, $result['recipient_count']);
+    }
+
+    /**
+     * 发送方提供的变量值落库前替换进主题与正文；variables 键本身不写记录表.
+     */
+    public function testSendRendersVariablesIntoRecord(): void
+    {
+        $record = new stdClass();
+        $record->id = 8;
+
+        $recordModel = Mockery::mock(EmailSendRecordModel::class);
+        $recordModel->shouldReceive('where')->times(5)->andReturnSelf();
+        $recordModel->shouldReceive('first')->once()->andReturn(null);
+        $recordModel->shouldReceive('create')->once()->withArgs(
+            static fn (array $data): bool => $data['subject'] === '你好 张三'
+                && $data['content'] === '维护窗口：周六'
+                && ! array_key_exists('variables', $data)
+        )->andReturn($record);
+
+        $recipientModel = Mockery::mock(EmailSendRecipientModel::class);
+        $recipientModel->shouldReceive('insert')->once()->andReturn(true);
+
+        $result = (new Send($recordModel, $recipientModel, $this->queueFactory(true), $this->logger(), $this->renderer()))
+            ->handle(EmailRequest::fromArray([
+                'subject' => '你好 {{name}}',
+                'content' => '维护窗口：{{time}}',
+                'to' => 'a@example.com',
+                'variables' => ['name' => '张三', 'time' => '周六'],
+            ]));
+
+        $this->assertSame(8, $result['record_id']);
     }
 
     public function testTestSendSuccess(): void
@@ -305,6 +338,12 @@ class EmailTest extends TestCase
     private function logger(): StdoutLoggerInterface
     {
         return Mockery::mock(StdoutLoggerInterface::class);
+    }
+
+    private function renderer(): TemplateRenderer
+    {
+        // Send 只用 render() 替换发送方变量值，不触发管理员反查，空 mock 即可
+        return new TemplateRenderer(new Config([]), Mockery::mock(SysAdminModel::class));
     }
 
     /**

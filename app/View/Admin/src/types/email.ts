@@ -79,6 +79,8 @@ export interface EmailSendPayload {
   to?: string;
   to_list?: string[];
   template_id?: number;
+  /** 发送时的变量替换值；只带非空键，空键由收件人上下文兜底 */
+  variables?: Record<string, string>;
 }
 
 /** POST /api/email/send 的返回 */

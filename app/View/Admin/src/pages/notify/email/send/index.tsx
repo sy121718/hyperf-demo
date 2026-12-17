@@ -36,6 +36,8 @@ const schema = z.object({
   content: z.string().min(1, "请输入正文"),
   recipients: z.string().min(1, "请至少填写一个收件邮箱"),
   template_id: z.number().int().min(0),
+  // 选中模板声明的变量键动态注册；留空的键不提交
+  variables: z.record(z.string(), z.string().max(500)),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -45,6 +47,7 @@ const DEFAULT_VALUES: FormValues = {
   content: "",
   recipients: "",
   template_id: 0,
+  variables: {},
 };
 
 /** 逗号 / 分号 / 换行都当分隔符，去空去重 */
@@ -84,13 +87,20 @@ export default function EmailSendPage() {
   const [testAddress, setTestAddress] = useState("");
 
   const sendMutation = useMutation({
-    mutationFn: (values: FormValues) =>
-      sendEmail({
+    mutationFn: (values: FormValues) => {
+      // 只提交填了值的变量：空键交给后端按收件人上下文兜底
+      const variables = Object.fromEntries(
+        Object.entries(values.variables ?? {}).filter(([, value]) => value.trim() !== ""),
+      );
+
+      return sendEmail({
         subject: values.subject,
         content: values.content,
         to_list: parseRecipients(values.recipients),
         template_id: values.template_id > 0 ? values.template_id : undefined,
-      }),
+        variables: Object.keys(variables).length > 0 ? variables : undefined,
+      });
+    },
     onSuccess: (result) => {
       toast.success(`已提交，共 ${result.recipient_count} 个收件人`);
       reset(DEFAULT_VALUES);
@@ -104,8 +114,10 @@ export default function EmailSendPage() {
 
   const templateId = watch("template_id");
   const templateOptions = templates?.list ?? [];
+  const activeTemplate = templateOptions.find((item) => item.id === templateId);
+  const templateVariables = activeTemplate?.variables ?? null;
 
-  // 选中模板后把主题与正文带过来，用户可继续改
+  // 选中模板后把主题带过来，并清空上一个模板的变量填写
   useEffect(() => {
     if (templateId === 0) {
       return;
@@ -115,6 +127,7 @@ export default function EmailSendPage() {
       return;
     }
     setValue("subject", template.subject ?? "");
+    setValue("variables", {});
   }, [templateId, templateOptions, setValue]);
 
   return (
@@ -135,7 +148,7 @@ export default function EmailSendPage() {
               onSubmit={handleSubmit((values) => sendMutation.mutate(values))}
             >
               <div className="grid grid-cols-2 gap-3">
-                <FormField label="使用模板" hint="只用来预填主题">
+                <FormField label="使用模板" hint="预填主题与变量输入">
                   <Select
                     value={String(templateId)}
                     onValueChange={(value) => setValue("template_id", Number(value))}
@@ -157,6 +170,16 @@ export default function EmailSendPage() {
                   <Input id="subject" {...register("subject")} />
                 </FormField>
               </div>
+
+              {templateVariables && Object.keys(templateVariables).length > 0 ? (
+                <div className="grid grid-cols-2 gap-3">
+                  {Object.entries(templateVariables).map(([key, description]) => (
+                    <FormField key={key} label={key} hint={description}>
+                      <Input {...register(`variables.${key}`)} placeholder={`{ ${key} }`} />
+                    </FormField>
+                  ))}
+                </div>
+              ) : null}
 
               <FormField
                 label="收件人"

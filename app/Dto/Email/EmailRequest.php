@@ -47,7 +47,8 @@ class EmailRequest extends BaseRequestDto
     public readonly ?string $template_type;
 
     /**
-     * 模板变量声明，形如 {"name": "用户名"}.
+     * 模板变量：create/update 时为声明（{"name": "用户名"}），
+     * send 时为发送时的替换值（{"name": "张三"}），留空的键不替换.
      */
     public readonly ?array $variables;
 
@@ -63,6 +64,9 @@ class EmailRequest extends BaseRequestDto
                 'to_list' => 'nullable|array|min:1',
                 'to_list.*' => 'email|max:100',
                 'template_id' => 'nullable|integer|min:1',
+                // 发送时的变量替换值；留空的键不替换，由收件人上下文兜底
+                'variables' => 'nullable|array',
+                'variables.*' => 'nullable|string|max:500',
             ],
             'testSend' => [
                 'to' => 'required|email|max:100',
