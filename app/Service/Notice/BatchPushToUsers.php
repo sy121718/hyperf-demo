@@ -21,8 +21,11 @@ use App\Model\Notify\NoticeTargetModel;
  *
  * 与 SetTargets 的「替换」语义互补：SetTargets 先删后插重写整个目标人群，
  * 本 Action 只把选中的用户追加为 target_type=4 的行，不动已有目标。
- * 追加前按 (notice_id, target_type=4, target_id) 去重，重复推送不产生冗余行；
- * 全部重复时直接报错，避免前端拿到「推送成功 0 人」的歧义回执。
+ *
+ * 去重交给唯一索引 uk_notice_target + INSERT IGNORE：先查后插在并发下
+ * 挡不住两个请求同时推同一用户，IGNORE 由数据库裁决、天然抗竞态，
+ * 返回的影响行数就是真实新增数；全部重复时直接报错，
+ * 避免前端拿到「推送成功 0 人」的歧义回执。
  */
 class BatchPushToUsers
 {
@@ -43,19 +46,9 @@ class BatchPushToUsers
         // 公告不存在时直接报错：目标表没有外键，缺了这一步会留下孤儿行
         $this->noticeModel->findOrNotFound($noticeId, '通知');
 
-        // 已有指定用户 + 请求内部去重：重复追加同一用户不产生新行
-        $existing = $this->targetModel
-            ->where('notice_id', $noticeId)
-            ->where('target_type', 4)
-            ->get()
-            ->toArray();
-        $existingIds = array_column($existing, 'target_id');
-
+        // 请求内部去重即可；与库中已有行的重复由唯一索引 + IGNORE 跳过
         $targets = [];
         foreach (array_unique($targetUsers) as $userId) {
-            if (in_array((int) $userId, array_map('intval', $existingIds), true)) {
-                continue;
-            }
             $targets[] = [
                 'notice_id' => $noticeId,
                 'target_type' => 4,
@@ -63,10 +56,11 @@ class BatchPushToUsers
             ];
         }
 
-        $targets !== [] || paramError('所选用户均已在目标人群中');
+        // 影响行数 = 真实新增数：已存在的行被 IGNORE 跳过，不计入
+        $affected = $this->targetModel->insertOrIgnore($targets);
 
-        $this->targetModel->insert($targets);
+        $affected > 0 || paramError('所选用户均已在目标人群中');
 
-        return count($targets);
+        return $affected;
     }
 }

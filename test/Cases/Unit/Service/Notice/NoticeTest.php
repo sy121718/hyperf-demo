@@ -580,32 +580,29 @@ class NoticeTest extends TestCase
     }
 
     /**
-     * 追加推送只写入新用户：已有目标与请求内重复都不产生新行.
+     * 请求内重复用户先去重再写库；回执以影响行数为准（已存在的行被 IGNORE 跳过）.
      */
-    public function testBatchPushSuccessSkipsExistingAndDuplicates(): void
+    public function testBatchPushSuccessReturnsAffectedRows(): void
     {
         $notice = Mockery::mock(NoticeModel::class)->makePartial();
         $noticeModel = Mockery::mock(NoticeModel::class);
         $noticeModel->shouldReceive('findOrNotFound')->with(1, '通知')->andReturn($notice);
 
         $targetModel = Mockery::mock(NoticeTargetModel::class);
-        $targetModel->shouldReceive('where->where->get')->once()->andReturn(
-            new Collection([['notice_id' => 1, 'target_type' => 4, 'target_id' => 2]])
-        );
-        $targetModel->shouldReceive('insert')->once()->with(Mockery::on(function (array $rows): bool {
-            // 已有用户 2 被跳过，只剩 1 和 3
+        $targetModel->shouldReceive('insertOrIgnore')->once()->with(Mockery::on(function (array $rows): bool {
+            // 请求内重复的 2 被去重，只剩 1、2、3 各一行
             $ids = array_column($rows, 'target_id');
-            return count($rows) === 2 && $ids === [1, 3];
-        }))->andReturn(true);
+            return count($rows) === 3 && $ids === [1, 2, 3];
+        }))->andReturn(2); // 模拟 1 行与库中已有行冲突被 IGNORE
 
         $action = new BatchPushToUsers($noticeModel, $targetModel);
-        $result = $action->handle(NoticeRequest::fromArray(['notice_id' => 1, 'target_users' => [1, 2, 3]]));
+        $result = $action->handle(NoticeRequest::fromArray(['notice_id' => 1, 'target_users' => [1, 2, 2, 3]]));
 
         $this->assertSame(2, $result);
     }
 
     /**
-     * 全部重复时直接报错，不写库也不回「成功 0 人」.
+     * 全部重复（影响行数 0）时直接报错，不回「成功 0 人」.
      */
     public function testBatchPushAllDuplicatesFails(): void
     {
@@ -614,13 +611,7 @@ class NoticeTest extends TestCase
         $noticeModel->shouldReceive('findOrNotFound')->with(1, '通知')->andReturn($notice);
 
         $targetModel = Mockery::mock(NoticeTargetModel::class);
-        $targetModel->shouldReceive('where->where->get')->once()->andReturn(
-            new Collection([
-                ['notice_id' => 1, 'target_type' => 4, 'target_id' => 1],
-                ['notice_id' => 1, 'target_type' => 4, 'target_id' => 2],
-            ])
-        );
-        $targetModel->shouldNotReceive('insert');
+        $targetModel->shouldReceive('insertOrIgnore')->once()->andReturn(0);
 
         $action = new BatchPushToUsers($noticeModel, $targetModel);
 
