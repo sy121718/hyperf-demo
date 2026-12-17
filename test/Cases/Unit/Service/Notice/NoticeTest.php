@@ -20,6 +20,7 @@ use App\Model\Notify\NoticeTargetModel;
 use App\Service\Notice\BatchPushToUsers;
 use App\Service\Notice\Create;
 use App\Service\Notice\GetStatistics;
+use App\Service\Notice\GetTargets;
 use App\Service\Notice\GetUnreadCount;
 use App\Service\Notice\GetUserNotices;
 use App\Service\Notice\MarkRead;
@@ -494,6 +495,64 @@ class NoticeTest extends TestCase
             'target_type' => 4,
             'target_ids' => [1, 2],
         ])));
+    }
+
+    // ==================== GetTargets ====================
+
+    public function testGetTargetsEmptyReturnsUnset(): void
+    {
+        $notice = Mockery::mock(NoticeModel::class)->makePartial();
+        $noticeModel = Mockery::mock(NoticeModel::class);
+        $noticeModel->shouldReceive('findOrNotFound')->with(1, '通知')->andReturn($notice);
+
+        $targetModel = Mockery::mock(NoticeTargetModel::class);
+        $targetModel->shouldReceive('where->get')->once()->andReturn(new Collection());
+
+        $result = (new GetTargets($noticeModel, $targetModel))
+            ->handle(NoticeRequest::fromArray(['id' => 1]));
+
+        $this->assertSame(0, $result['target_type'], '没有目标行应回 0（未设置），而不是误判全体');
+        $this->assertSame([], $result['target_ids']);
+    }
+
+    public function testGetTargetsCollapsesAllUsersRow(): void
+    {
+        $notice = Mockery::mock(NoticeModel::class)->makePartial();
+        $noticeModel = Mockery::mock(NoticeModel::class);
+        $noticeModel->shouldReceive('findOrNotFound')->with(1, '通知')->andReturn($notice);
+
+        $targetModel = Mockery::mock(NoticeTargetModel::class);
+        $targetModel->shouldReceive('where->get')->once()->andReturn(
+            new Collection([['notice_id' => 1, 'target_type' => 1, 'target_id' => 0]])
+        );
+
+        $result = (new GetTargets($noticeModel, $targetModel))
+            ->handle(NoticeRequest::fromArray(['id' => 1]));
+
+        $this->assertSame(1, $result['target_type']);
+        $this->assertSame([], $result['target_ids'], '全体目标的 target_id 恒 0，不应展开进名单');
+    }
+
+    public function testGetTargetsListsSpecificUsersDeduped(): void
+    {
+        $notice = Mockery::mock(NoticeModel::class)->makePartial();
+        $noticeModel = Mockery::mock(NoticeModel::class);
+        $noticeModel->shouldReceive('findOrNotFound')->with(1, '通知')->andReturn($notice);
+
+        $targetModel = Mockery::mock(NoticeTargetModel::class);
+        $targetModel->shouldReceive('where->get')->once()->andReturn(
+            new Collection([
+                ['notice_id' => 1, 'target_type' => 4, 'target_id' => 3],
+                ['notice_id' => 1, 'target_type' => 4, 'target_id' => 5],
+                ['notice_id' => 1, 'target_type' => 4, 'target_id' => 3],
+            ])
+        );
+
+        $result = (new GetTargets($noticeModel, $targetModel))
+            ->handle(NoticeRequest::fromArray(['id' => 1]));
+
+        $this->assertSame(4, $result['target_type']);
+        $this->assertSame([3, 5], $result['target_ids'], '重复行应去重');
     }
 
     // ==================== BatchPushToUsers ====================

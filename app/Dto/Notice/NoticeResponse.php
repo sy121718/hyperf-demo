@@ -43,6 +43,14 @@ class NoticeResponse extends BaseResponse
         return static::pick($result, ['type_stats', 'status_stats', 'total_read_count', 'date_range']);
     }
 
+    /**
+     * 目标人群回执：{ notice_id, target_type, target_ids }，弹窗回显用.
+     */
+    public static function targets(array $result): array
+    {
+        return static::pick($result, ['notice_id', 'target_type', 'target_ids']);
+    }
+
     protected static function listFields(): array
     {
         return [

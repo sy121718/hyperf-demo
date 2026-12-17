@@ -157,6 +157,7 @@ Router::addGroup('/api/', function () {
     Router::post('notice/publish', 'App\Controller\Notify\NoticeController@publish');
     Router::post('notice/withdraw', 'App\Controller\Notify\NoticeController@withdraw');
     Router::post('notice/set-targets', 'App\Controller\Notify\NoticeController@setTargets');
+    Router::get('notice/targets/{id:\d+}', 'App\Controller\Notify\NoticeController@getTargets');
     Router::post('notice/mark-read', 'App\Controller\Notify\NoticeController@markRead');
     Router::get('notice/user-notices', 'App\Controller\Notify\NoticeController@userNotices');
     Router::get('notice/unread-count', 'App\Controller\Notify\NoticeController@unreadCount');

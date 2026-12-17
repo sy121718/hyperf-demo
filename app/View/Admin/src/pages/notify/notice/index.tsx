@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Eye, Megaphone, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
+import { Eye, Megaphone, Pencil, Plus, Trash2, Undo2, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@rbac/ui/components/ui/button";
@@ -22,6 +22,7 @@ import { ListToolbar } from "@/components/shared/list-toolbar";
 import { ListDisplayControls } from "@/components/shared/list-display-controls";
 import { NoticeFormDialog } from "@/pages/notify/notice/notice-form-dialog";
 import { NoticePreviewDialog } from "@/pages/notify/notice/notice-preview-dialog";
+import { NoticeTargetsDialog } from "@/pages/notify/notice/notice-targets-dialog";
 import ForbiddenPage from "@/pages/forbidden";
 import {
   deleteNotice,
@@ -53,6 +54,7 @@ export default function NoticePage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | undefined>(undefined);
   const [previewId, setPreviewId] = useState<number | null>(null);
+  const [targetsRow, setTargetsRow] = useState<NoticeRow | null>(null);
 
   // 「全部」与「我的」是两个独立权限点，只有全量权限才显示切换
   const canViewAll = usePermission("notice:list");
@@ -62,6 +64,7 @@ export default function NoticePage() {
   const canDelete = usePermission("notice:delete");
   const canPublish = usePermission("notice:publish");
   const canWithdraw = usePermission("notice:withdraw");
+  const canSetTargets = usePermission("notice:setTargets");
 
   const effectiveScope: ListScope = canViewAll ? scope : "mine";
 
@@ -116,6 +119,16 @@ export default function NoticePage() {
       <Button variant="ghost" size="icon-sm" title="预览" onClick={() => setPreviewId(row.id)}>
         <Eye />
       </Button>
+      {canSetTargets ? (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          title="目标人群"
+          onClick={() => setTargetsRow(row)}
+        >
+          <Users />
+        </Button>
+      ) : null}
       {canUpdate ? (
         <Button
           variant="ghost"
@@ -321,6 +334,16 @@ export default function NoticePage() {
 
       <NoticeFormDialog open={formOpen} onOpenChange={setFormOpen} noticeId={editingId} />
       <NoticePreviewDialog noticeId={previewId} onClose={() => setPreviewId(null)} />
+      <NoticeTargetsDialog
+        open={targetsRow !== null}
+        onOpenChange={(next) => {
+          if (!next) {
+            setTargetsRow(null);
+          }
+        }}
+        noticeId={targetsRow?.id ?? null}
+        noticeTitle={targetsRow?.title}
+      />
     </div>
   );
 }

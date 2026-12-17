@@ -74,6 +74,12 @@ class NoticeController extends AbstractController
         return $this->success(null, '设置成功');
     }
 
+    public function getTargets(NoticeRequest $request): array
+    {
+        $result = container()->get(NoticeAction\GetTargets::class)->handle($request);
+        return $this->success(NoticeResponse::targets($result), '获取成功');
+    }
+
     public function markRead(NoticeRequest $request): array
     {
         // 只能标记自己的通知，userId 由 Action 内部从登录态取

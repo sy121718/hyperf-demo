@@ -64,3 +64,11 @@ export interface NoticeTargetPayload {
   target_type: number;
   target_ids?: number[];
 }
+
+/** GET /api/notice/targets/{id} 的返回 */
+export interface NoticeTargets {
+  notice_id: number;
+  /** 0 未设置 / 1 全体用户 / 4 指定用户 */
+  target_type: number;
+  target_ids: number[];
+}

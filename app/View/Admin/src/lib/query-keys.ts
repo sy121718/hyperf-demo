@@ -59,6 +59,7 @@ export const queryKeys = {
     all: ["notice"] as const,
     list: (scope: string, params: ListQuery) => ["notice", scope, params] as const,
     statistics: (params: ListQuery) => ["notice", "statistics", params] as const,
+    targets: (id: number) => ["notice", "targets", id] as const,
   },
   email: {
     all: ["email"] as const,

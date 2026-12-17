@@ -5,6 +5,7 @@ import type {
   NoticePayload,
   NoticeRow,
   NoticeStatistics,
+  NoticeTargets,
 } from "@/types/notice";
 import type { ListQuery } from "@/lib/list";
 
@@ -52,6 +53,11 @@ export function setNoticeTargets(id: number, targetType: number, targetIds?: num
     target_type: targetType,
     target_ids: targetIds,
   });
+}
+
+/** 读取通知当前目标人群，弹窗回显用 */
+export function getNoticeTargets(id: number) {
+  return http.get<NoticeTargets>(`/notice/targets/${id}`);
 }
 
 export function getNoticeStatistics(params: ListQuery) {
