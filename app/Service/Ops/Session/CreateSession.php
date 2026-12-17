@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace App\Service\Ops\Session;
 
+use App\Common\Utils\UserAgent;
 use App\Model\Admin\SysAdminSessionsModel;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -26,11 +27,14 @@ class CreateSession
     }
 
     /**
-     * 创建管理员登录会话.
+     * 创建管理员登录会话，返回新会话 ID.
+     *
+     * 返回 ID 供调用方关联（登录日志的 session_id 列指向这里），
+     * 与项目里其它写操作 Action 返回 id 的口径一致。
      *
      * @param array $data 包含 admin_id, token, user_agent, ip
      */
-    public function handle(array $data): void
+    public function handle(array $data): int
     {
         $adminId = (int) ($data['admin_id'] ?? 0);
         $token = $data['token'] ?? '';
@@ -40,9 +44,9 @@ class CreateSession
         $ttl = (int) env('JWT_TTL', 7200);
         $now = millisecond();
 
-        $this->sessionModel->create([
+        $session = $this->sessionModel->create([
             'admin_id' => $adminId,
-            'device_type' => $this->detectDeviceType($userAgent),
+            'device_type' => UserAgent::deviceType($userAgent),
             'device_info' => mb_substr($userAgent, 0, 200),
             'token_hash' => tokenHash($token),
             'login_ip' => $ip,
@@ -53,17 +57,7 @@ class CreateSession
             'status' => 1,
             'create_by' => $adminId,
         ]);
-    }
 
-    private function detectDeviceType(string $userAgent): string
-    {
-        $ua = strtolower($userAgent);
-        if (str_contains($ua, 'mobile') || str_contains($ua, 'android') || str_contains($ua, 'iphone')) {
-            return 'mobile';
-        }
-        if (str_contains($ua, 'tablet') || str_contains($ua, 'ipad')) {
-            return 'tablet';
-        }
-        return 'desktop';
+        return (int) $session->id;
     }
 }

@@ -9,7 +9,7 @@ export interface LoginLogRow {
   user_agent: string | null;
   device_type: string | null;
   login_time: string | null;
-  /** 仅详情返回，列表不含此字段 */
+  /** 失败原因，成功记录为「登录成功」 */
   msg?: string | null;
 }
 

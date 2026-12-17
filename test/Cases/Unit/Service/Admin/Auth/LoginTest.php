@@ -16,10 +16,12 @@ use App\Dto\Auth\LoginRequest;
 use App\Exception\BusinessException;
 use App\Model\Admin\SysAdminModel;
 use App\Service\Admin\Auth\Login;
+use App\Service\Ops\LoginLog\RecordLogin;
 use App\Service\Ops\Session\CreateSession;
 use DateTimeImmutable;
 use DateTimeZone;
 use Hyperf\Context\Context;
+use Hyperf\Contract\StdoutLoggerInterface;
 use Hyperf\Database\Model\Builder;
 use Hyperf\HttpServer\Contract\RequestInterface;
 use HyperfTest\Cases\TestCase;
@@ -27,6 +29,7 @@ use Mockery;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Internal;
+use RuntimeException;
 use stdClass;
 
 use function Hyperf\Support\env;
@@ -262,6 +265,7 @@ class LoginTest extends TestCase
         $session = Mockery::mock(CreateSession::class);
         $session->shouldReceive('handle')->andReturnUsing(function (array $data) use (&$sessionData) {
             $sessionData = $data;
+            return 88;
         });
 
         $this->buildAction(adminModel: $model, createSession: $session, clientIp: '1.2.3.4', userAgent: 'Chrome/100')
@@ -285,7 +289,7 @@ class LoginTest extends TestCase
         $session->shouldReceive('handle')->once()->withArgs(function (array $data) use (&$capturedToken) {
             $capturedToken = $data['token'];
             return true;
-        })->andReturnNull();
+        })->andReturn(88);
 
         $result = $this->buildAction(adminModel: $model, createSession: $session)
             ->handle(LoginRequest::fromArray(['username' => 'admin', 'password' => 'admin123']));
@@ -624,6 +628,206 @@ class LoginTest extends TestCase
         $this->assertNull($admin->locked_until_time);
     }
 
+    // ==================== 登录日志写入 ====================
+
+    /**
+     * 登录成功应写一条 status=1 的日志，并带上会话 ID 与请求上下文.
+     */
+    public function testSuccessfulLoginRecordsSuccessLog(): void
+    {
+        $admin = $this->fakeAdmin(['id' => 33, 'username' => 'admin']);
+        $model = Mockery::mock(SysAdminModel::class);
+        $this->mockFind($model, $admin);
+
+        $session = Mockery::mock(CreateSession::class);
+        $session->shouldReceive('handle')->byDefault()->andReturn(77);
+
+        $calls = [];
+        $recordLogin = $this->recordLoginSpy($calls);
+
+        $this->buildAction(adminModel: $model, createSession: $session, recordLogin: $recordLogin)
+            ->handle(LoginRequest::fromArray(['username' => 'admin', 'password' => 'admin123']));
+
+        $this->assertCount(1, $calls, '成功登录应写恰好一条日志');
+        $call = $calls[0];
+        $this->assertSame(1, $call['status']);
+        $this->assertSame(33, $call['user_id']);
+        $this->assertSame('admin', $call['username']);
+        $this->assertSame('登录成功', $call['msg']);
+        $this->assertSame(77, $call['session_id'], '应带上 CreateSession 返回的会话 ID');
+        $this->assertSame('192.168.1.100', $call['ip']);
+        $this->assertSame('TestBrowser/1.0', $call['user_agent']);
+    }
+
+    /**
+     * 账号不存在也要记日志：爆破尝试多半打在不存在的用户名上.
+     */
+    public function testUnknownUserRecordsFailureLog(): void
+    {
+        $model = Mockery::mock(SysAdminModel::class);
+        $this->mockFind($model, null);
+
+        $calls = [];
+        $recordLogin = $this->recordLoginSpy($calls);
+
+        try {
+            $this->buildAction(adminModel: $model, recordLogin: $recordLogin)
+                ->handle(LoginRequest::fromArray(['username' => 'ghost', 'password' => 'abc123']));
+        } catch (BusinessException) {
+        }
+
+        $this->assertCount(1, $calls);
+        $call = $calls[0];
+        $this->assertSame(0, $call['status']);
+        $this->assertSame('ghost', $call['username']);
+        $this->assertSame('账号或密码错误', $call['msg']);
+        $this->assertSame(0, $call['user_id'], '账号不存在时 user_id 记 0');
+        $this->assertNull($call['session_id'] ?? null);
+    }
+
+    /**
+     * 密码错误应记日志，且失败计数照常累加.
+     */
+    public function testWrongPasswordRecordsFailureLog(): void
+    {
+        $admin = $this->fakeAdmin(['login_failure_count' => 0]);
+        $model = Mockery::mock(SysAdminModel::class);
+        $this->mockFind($model, $admin);
+
+        $calls = [];
+        $recordLogin = $this->recordLoginSpy($calls);
+
+        try {
+            $this->buildAction(adminModel: $model, recordLogin: $recordLogin)
+                ->handle(LoginRequest::fromArray(['username' => 'admin', 'password' => 'wrong-pass']));
+        } catch (BusinessException) {
+        }
+
+        $this->assertCount(1, $calls, '密码错误应写恰好一条日志');
+        $this->assertSame(0, $calls[0]['status']);
+        $this->assertSame('账号或密码错误', $calls[0]['msg']);
+        $this->assertSame(1, $admin->login_failure_count, '失败计数仍应累加');
+    }
+
+    /**
+     * 账号禁用应记日志.
+     */
+    public function testDisabledAccountRecordsFailureLog(): void
+    {
+        $admin = $this->fakeAdmin(['status' => 0]);
+        $model = Mockery::mock(SysAdminModel::class);
+        $this->mockFind($model, $admin);
+
+        $calls = [];
+        $recordLogin = $this->recordLoginSpy($calls);
+
+        try {
+            $this->buildAction(adminModel: $model, recordLogin: $recordLogin)
+                ->handle(LoginRequest::fromArray(['username' => 'admin', 'password' => 'admin123']));
+        } catch (BusinessException) {
+        }
+
+        $this->assertCount(1, $calls);
+        $this->assertSame(0, $calls[0]['status']);
+        $this->assertSame('账号已被禁用', $calls[0]['msg']);
+    }
+
+    /**
+     * 锁定中的账号应记日志，且文案与返回给前端的异常一致.
+     */
+    public function testLockedAccountRecordsFailureLog(): void
+    {
+        $lockedUntil = (new DateTimeImmutable('now', new DateTimeZone('UTC')))
+            ->modify('+10 minutes')
+            ->format('Y-m-d H:i:s.v');
+        $admin = $this->fakeAdmin([
+            'login_failure_count' => 5,
+            'locked_until_time' => $lockedUntil,
+        ]);
+        $model = Mockery::mock(SysAdminModel::class);
+        $this->mockFind($model, $admin);
+
+        $calls = [];
+        $recordLogin = $this->recordLoginSpy($calls);
+
+        $exceptionMessage = null;
+        try {
+            $this->buildAction(adminModel: $model, recordLogin: $recordLogin)
+                ->handle(LoginRequest::fromArray(['username' => 'admin', 'password' => 'admin123']));
+        } catch (BusinessException $e) {
+            $exceptionMessage = $e->getMessage();
+        }
+
+        $this->assertCount(1, $calls);
+        $this->assertSame(0, $calls[0]['status']);
+        $this->assertSame($exceptionMessage, $calls[0]['msg'], '日志文案应与异常文案一致');
+        $this->assertStringContainsString('账号已锁定', (string) $calls[0]['msg']);
+    }
+
+    /**
+     * 登录日志写失败不应打断登录：审计可以缺一条，登录不能因此不可用.
+     */
+    public function testLoginStillSucceedsWhenRecordLoginThrows(): void
+    {
+        $admin = $this->fakeAdmin();
+        $model = Mockery::mock(SysAdminModel::class);
+        $this->mockFind($model, $admin);
+
+        $recordLogin = Mockery::mock(RecordLogin::class);
+        $recordLogin->shouldReceive('handle')->andThrow(new RuntimeException('db down'));
+
+        $logger = Mockery::mock(StdoutLoggerInterface::class);
+        $logger->shouldReceive('warning')->once()->with(Mockery::on(
+            static fn (string $msg): bool => str_contains($msg, '登录日志写入失败')
+        ));
+
+        $result = (new Login($model, $this->stubCreateSession(), $this->stubRequest(), $recordLogin, $logger))
+            ->handle(LoginRequest::fromArray(['username' => 'admin', 'password' => 'admin123']));
+
+        $this->assertArrayHasKey('token', $result, '日志写失败仍应正常返回 token');
+    }
+
+    /**
+     * 造一个 RecordLogin spy：把每次收到的参数追加进 $calls（出参）.
+     *
+     * 用出参而不是返回值收集：数组按值返回会丢掉闭包里的引用，
+     * 断言时永远看到空数组。
+     *
+     * @param array<int, array<string, mixed>> $calls
+     */
+    private function recordLoginSpy(array &$calls): MockInterface
+    {
+        $recordLogin = Mockery::mock(RecordLogin::class);
+        $recordLogin->shouldReceive('handle')->byDefault()->andReturnUsing(
+            static function (array $data) use (&$calls) {
+                $calls[] = $data;
+
+                return count($calls);
+            }
+        );
+
+        return $recordLogin;
+    }
+
+    private function stubCreateSession(): CreateSession
+    {
+        $session = Mockery::mock(CreateSession::class);
+        $session->shouldReceive('handle')->byDefault()->andReturn(1);
+
+        return $session;
+    }
+
+    private function stubRequest(string $clientIp = '192.168.1.100', string $userAgent = 'TestBrowser/1.0'): RequestInterface
+    {
+        $request = Mockery::mock(RequestInterface::class);
+        $request->shouldReceive('getHeaderLine')->byDefault()->andReturnUsing(
+            static fn (string $header): string => $header === 'User-Agent' ? $userAgent : ''
+        );
+        $request->shouldReceive('getServerParams')->byDefault()->andReturn(['remote_addr' => $clientIp]);
+
+        return $request;
+    }
+
     // ==================== Helper ====================
 
     private function fakeAdmin(array $overrides = []): MockInterface
@@ -661,13 +865,23 @@ class LoginTest extends TestCase
         ?MockInterface $adminModel = null,
         ?MockInterface $createSession = null,
         ?MockInterface $request = null,
+        ?MockInterface $recordLogin = null,
         string $clientIp = '192.168.1.100',
         string $userAgent = 'TestBrowser/1.0',
     ): Login {
         $adminModel ??= Mockery::mock(SysAdminModel::class);
 
-        $createSession ??= Mockery::mock(CreateSession::class);
-        $createSession->shouldReceive('handle')->byDefault()->andReturnNull();
+        // 默认期望只在调用方没传时补：Mockery 对同名方法是「替换」而非追加，
+        // 无条件补一行会把调用方设置的 andReturnUsing 整个盖掉
+        if ($createSession === null) {
+            $createSession = Mockery::mock(CreateSession::class);
+            $createSession->shouldReceive('handle')->byDefault()->andReturn(1);
+        }
+
+        if ($recordLogin === null) {
+            $recordLogin = Mockery::mock(RecordLogin::class);
+            $recordLogin->shouldReceive('handle')->byDefault()->andReturn(1);
+        }
 
         // 仅在未传入自定义 request 时补默认期望：
         // 否则同名方法的第二个 byDefault 期望会覆盖调用方精心设置的期望
@@ -679,7 +893,18 @@ class LoginTest extends TestCase
             $request->shouldReceive('getServerParams')->byDefault()->andReturn(['remote_addr' => $clientIp]);
         }
 
-        return new Login($adminModel, $createSession, $request);
+        return new Login($adminModel, $createSession, $request, $recordLogin, $this->logger());
+    }
+
+    /**
+     * 日志器 mock：只在登录日志写失败时被调用，默认不触发.
+     */
+    private function logger(): MockInterface
+    {
+        $logger = Mockery::mock(StdoutLoggerInterface::class);
+        $logger->shouldReceive('warning')->byDefault()->andReturnNull();
+
+        return $logger;
     }
 
     private function mockFind(MockInterface $model, mixed $result): void

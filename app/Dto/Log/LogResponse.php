@@ -27,6 +27,8 @@ class LogResponse extends BaseResponse
             // 登录日志
             'id', 'user_id', 'admin_id', 'username', 'status', 'ip_address', 'ip',
             'location', 'user_agent', 'device_type', 'login_time',
+            // 登录日志的失败原因：登录日志页有「说明」列，不进白名单就永远是空
+            'msg',
             // 操作日志
             'menu_id', 'operation', 'service_method', 'api_path', 'http_method',
             'result', 'execution_time', 'create_time',

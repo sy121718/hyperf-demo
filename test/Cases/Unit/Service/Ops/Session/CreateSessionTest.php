@@ -306,6 +306,10 @@ class CreateSessionTest extends TestCase
         $holder = new stdClass();
         $holder->data = null;
 
+        // handle() 现在会回传会话 ID，返回的模型必须带 id 属性
+        $record = Mockery::mock(stdClass::class);
+        $record->id = 1;
+
         $model = Mockery::mock(SysAdminSessionsModel::class);
         $model->shouldReceive('create')
             ->once()
@@ -313,7 +317,7 @@ class CreateSessionTest extends TestCase
                 $holder->data = $data;
                 return true;
             })
-            ->andReturn(Mockery::mock(stdClass::class));
+            ->andReturn($record);
 
         return [$model, $holder];
     }
