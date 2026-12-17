@@ -25,9 +25,11 @@ use Mockery;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Internal;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\Mailer;
 use Symfony\Component\Mailer\Transport\TransportInterface;
+use Throwable;
 
 /**
  * @internal
@@ -95,6 +97,64 @@ class SendPendingTest extends TestCase
 
         $statuses = array_column($recipientUpdates, 'status');
         $this->assertSame([EmailRecipientStatus::SUCCESS, EmailRecipientStatus::FAILED], $statuses);
+    }
+
+    /**
+     * EMAIL_HOST 未配置：handle 直接返回零摘要，一条记录都不认领.
+     *
+     * 队列任务路径没有命令那道前置检查，守卫必须在 handle 内部，
+     * 否则记录被认领后装配 DSN 失败，卡在 SENDING 无限循环。
+     */
+    public function testSendPendingSkipsWhenHostNotConfigured(): void
+    {
+        // 回收仍会执行（卡在 SENDING 的记录要回到 PENDING），之后守卫拦截认领
+        $recoverBuilder = Mockery::mock(Builder::class);
+        $recoverBuilder->shouldReceive('where')->andReturnSelf();
+        $recoverBuilder->shouldReceive('update')->andReturn(0);
+
+        $recordModel = Mockery::mock(EmailSendRecordModel::class);
+        $recordModel->shouldReceive('where')->with('status', EmailRecordStatus::SENDING)->andReturn($recoverBuilder);
+
+        $recipientModel = Mockery::mock(EmailSendRecipientModel::class);
+        $recipientModel->shouldNotReceive('where');
+
+        $transport = Mockery::mock(TransportInterface::class);
+        $transport->shouldNotReceive('send');
+
+        $summary = $this->makeAction($recordModel, $recipientModel, $transport, host: '')->handle();
+
+        $this->assertSame(['records' => 0, 'success' => 0, 'failed' => 0], $summary);
+    }
+
+    /**
+     * 装配 Mailer 抛错：全部收件人按同一错误记失败，记录不卡在 SENDING.
+     */
+    public function testSendPendingMarksAllFailedWhenMailerCreationFails(): void
+    {
+        $recordUpdates = [];
+        $recipientUpdates = [];
+        [$recordModel, $recipientModel] = $this->makeRecordWithRecipients(2, $recordUpdates, $recipientUpdates);
+
+        $transport = Mockery::mock(TransportInterface::class);
+        $transport->shouldNotReceive('send');
+
+        $summary = $this->makeAction(
+            $recordModel,
+            $recipientModel,
+            $transport,
+            createMailerError: new RuntimeException('未配置 EMAIL_HOST，无法组装 SMTP 地址'),
+        )->handle();
+
+        $this->assertSame(['records' => 1, 'success' => 0, 'failed' => 2], $summary);
+
+        $final = end($recordUpdates);
+        $this->assertSame(EmailRecordStatus::FAILED, $final['status']);
+        $this->assertSame(0, $final['success_count']);
+        $this->assertSame(2, $final['failed_count']);
+        $this->assertStringContainsString('EMAIL_HOST', $final['error_message']);
+
+        $statuses = array_column($recipientUpdates, 'status');
+        $this->assertSame([EmailRecipientStatus::FAILED, EmailRecipientStatus::FAILED], $statuses);
     }
 
     public function testSendPendingSkipsWhenNoPendingRecords(): void
@@ -307,10 +367,12 @@ class SendPendingTest extends TestCase
         EmailSendRecordModel $recordModel,
         EmailSendRecipientModel $recipientModel,
         TransportInterface $transport,
+        ?Throwable $createMailerError = null,
+        string $host = 'smtp.example.com',
     ): SendPending {
         $config = new Config([
             'email' => [
-                'host' => 'smtp.example.com',
+                'host' => $host,
                 'port' => 587,
                 'username' => '',
                 'password' => '',
@@ -324,19 +386,23 @@ class SendPendingTest extends TestCase
         // createMailer 被覆盖为假 transport，工厂仅为满足父类构造签名
         $mailerFactory = new MailerFactory($config);
 
-        return new class($recordModel, $recipientModel, $config, $mailerFactory, $transport) extends SendPending {
+        return new class($recordModel, $recipientModel, $config, $mailerFactory, $transport, $createMailerError) extends SendPending {
             public function __construct(
                 EmailSendRecordModel $recordModel,
                 EmailSendRecipientModel $recipientModel,
                 Config $config,
                 MailerFactory $mailerFactory,
                 private readonly TransportInterface $transport,
+                private readonly ?Throwable $createMailerError,
             ) {
                 parent::__construct($recordModel, $recipientModel, $config, $mailerFactory);
             }
 
             protected function createMailer(): Mailer
             {
+                if ($this->createMailerError !== null) {
+                    throw $this->createMailerError;
+                }
                 return new Mailer($this->transport);
             }
         };

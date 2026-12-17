@@ -36,15 +36,22 @@ class EmailSendPendingCommand
 
     public function handle(): void
     {
-        if ((string) $this->config->get('email.host', '') === '') {
-            $this->warn('未配置 EMAIL_HOST，跳过本次发送。');
-            return;
+        // EMAIL_HOST 未配置时 SendPending 只回收卡死的 SENDING 记录、
+        // 不执行发送（守卫在 handle 内部）。这里不能提前 return，
+        // 否则未配置期间卡住的记录无人回收
+        $hostConfigured = (string) $this->config->get('email.host', '') !== '';
+        if (! $hostConfigured) {
+            $this->warn('未配置 EMAIL_HOST：仅回收超时记录，不执行发送。');
         }
 
         try {
             $summary = $this->sendPending->handle();
         } catch (Throwable $e) {
             $this->error(sprintf('发送失败：%s', $e->getMessage()));
+            return;
+        }
+
+        if (! $hostConfigured) {
             return;
         }
 

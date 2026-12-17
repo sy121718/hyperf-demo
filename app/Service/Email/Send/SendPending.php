@@ -31,8 +31,9 @@ use function Hyperf\Support\now;
  * 记录经 SMTP 逐个发送，回写收件人与记录状态。部分收件人失败时记录
  * 记为 FAILED，成功/失败数量见 success_count / failed_count。
  *
- * 调用方须先确认 email.host 已配置；未配置时 createMailer 会拼出无效
- * DSN 并由 Transport 抛错。
+ * email.host 未配置时由 handle() 内部守卫跳过发送（只做 SENDING 回收），
+ * 记录保持 PENDING，SMTP 配好后由下一轮统一发出——队列任务路径没有
+ * 命令那层前置检查，守卫必须在这里兜住。
  */
 class SendPending
 {
@@ -59,11 +60,21 @@ class SendPending
         $recoverSeconds = max(60, (int) $this->config->get('email.recover_seconds', 600));
 
         // 回收超时残留在 SENDING 的记录：置为 PENDING 等待下轮重试。
-        // 阈值须明显大于单批最长发送耗时，避免误伤正在发送的记录
+        // 阈值须明显大于单批最长发送耗时，避免误伤正在发送的记录。
+        // 回收放在 host 守卫之前：未配置 SMTP 时卡在 SENDING 的记录
+        // 也要回到 PENDING，状态展示才不会停留在「发送中」
         $this->recordModel
             ->where('status', EmailRecordStatus::SENDING)
             ->where('update_time', '<', now()->subSeconds($recoverSeconds)->format('Y-m-d H:i:s.v'))
             ->update(['status' => EmailRecordStatus::PENDING]);
+
+        // EMAIL_HOST 未配置时直接跳过（与 email:send-pending 命令同口径）：
+        // 记录保持 PENDING，SMTP 配好后由下一轮统一发出。队列任务路径
+        // 没有命令那道前置检查，守卫必须放在这里，否则记录被认领后
+        // 装配 DSN 失败会卡在 SENDING、超时回收再认领再卡死，无限循环
+        if ((string) $this->config->get('email.host', '') === '') {
+            return ['records' => 0, 'success' => 0, 'failed' => 0];
+        }
 
         $records = $this->recordModel
             ->where('status', EmailRecordStatus::PENDING)
@@ -110,8 +121,27 @@ class SendPending
         $errors = [];
 
         if ($recipients->isNotEmpty()) {
-            $mailer = $this->createMailer();
+            // 装配失败（如配置了非法端口/加密方式）在循环外抛：
+            // 全部收件人按同一错误记失败，避免记录卡在 SENDING
+            $mailerError = null;
+            $mailer = null;
+            try {
+                $mailer = $this->createMailer();
+            } catch (Throwable $e) {
+                $mailerError = $e;
+            }
+
             foreach ($recipients as $recipient) {
+                if ($mailerError !== null) {
+                    $recipient->update([
+                        'status' => EmailRecipientStatus::FAILED,
+                        'error_message' => mb_substr($mailerError->getMessage(), 0, 500),
+                    ]);
+                    $errors[] = sprintf('%s: %s', $recipient->email, $mailerError->getMessage());
+                    ++$failed;
+                    continue;
+                }
+
                 try {
                     $mailer->send($this->buildEmail($record, $recipient));
                     $recipient->update([

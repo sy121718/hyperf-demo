@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace App\Service\Email\Send;
 
 use Hyperf\Contract\ConfigInterface;
+use RuntimeException;
 use Symfony\Component\Mailer\Mailer;
 use Symfony\Component\Mailer\Transport;
 use Symfony\Component\Mailer\Transport\Smtp\SmtpTransport;
@@ -34,6 +35,11 @@ class MailerFactory
     public function create(): Mailer
     {
         $host = (string) $this->config->get('email.host', '');
+        if ($host === '') {
+            // 空 host 拼出的 DSN 由 Transport 抛英文 "mailer DSN is invalid"，
+            // 直接报配置项名，管理员能立刻定位要改 .env 的哪一行
+            throw new RuntimeException('未配置 EMAIL_HOST，无法组装 SMTP 地址');
+        }
         $port = (int) $this->config->get('email.port', 587);
         $username = (string) $this->config->get('email.username', '');
         $password = (string) $this->config->get('email.password', '');
