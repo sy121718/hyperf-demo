@@ -91,6 +91,20 @@ class RequestValidationTest extends TestCase
         $this->assertSame(9, $dto->id);
     }
 
+    public function testUpdateAcceptsPermissionCodes(): void
+    {
+        // 编辑弹窗里有「权限码」多选，Update 也会读它。规则里漏掉这一条时，
+        // 字段会在校验层被丢弃：保存返回成功、权限码却纹丝不动
+        $dto = $this->makeRequest('update', [
+            'role_name' => '内容运营',
+            'permission_codes' => ['notice:list', 'email:send'],
+        ], ['id' => '9']);
+
+        $dto->validateResolved();
+
+        $this->assertSame(['notice:list', 'email:send'], $dto->permission_codes);
+    }
+
     public function testValidationHydratesNestedArrayField(): void
     {
         $dto = $this->makeRequest('assignMenus', ['role_code' => 'ops', 'menu_ids' => [1, 2]]);

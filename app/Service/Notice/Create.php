@@ -31,6 +31,13 @@ class Create
             $dbData = $request->toDbArrayFiltered();
             $dbData['expire_time'] = $this->convertExpireTime($request->expire_time);
 
+            // 直接建成已发布时补上发布时间：前台列表按 publish_time 倒序，
+            // 缺了它这条公告会排到列表末尾，后台列表的「发布时间」列也是空的。
+            // 发布动作（Publish）走的是另一条路径，这里只兜住「新建即发布」。
+            if ((int) ($dbData['status'] ?? 0) === 1 && empty($dbData['publish_time'])) {
+                $dbData['publish_time'] = date('Y-m-d H:i:s');
+            }
+
             $notice = $this->noticeModel->create($dbData);
             ! $notice && paramError('创建通知失败');
 

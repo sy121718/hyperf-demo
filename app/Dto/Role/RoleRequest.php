@@ -70,6 +70,9 @@ class RoleRequest extends BaseRequestDto
                 'sort_order' => 'nullable|integer|min:0',
                 'status' => 'nullable|in:0,1',
                 'remark' => 'nullable|string|max:200',
+                // 编辑弹窗里有「权限码」多选，Update 也会读它；规则里漏掉这一条，
+                // 字段会在校验层被丢弃——表现为保存返回成功、权限码却纹丝不动
+                'permission_codes' => 'nullable|array',
             ],
             'list' => [
                 ...$this->paginationRules(),

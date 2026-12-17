@@ -18,6 +18,7 @@ use App\Model\Notify\NoticeModel;
 use App\Model\Notify\NoticeReadModel;
 use App\Model\Notify\NoticeTargetModel;
 use App\Service\Notice\BatchPushToUsers;
+use App\Service\Notice\Create;
 use App\Service\Notice\GetStatistics;
 use App\Service\Notice\GetUnreadCount;
 use App\Service\Notice\GetUserNotices;
@@ -32,6 +33,7 @@ use Mockery;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Internal;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 
 /**
  * @internal
@@ -135,6 +137,70 @@ class NoticeTest extends TestCase
         $this->expectExceptionCode(404);
 
         (new Update($model))->handle(NoticeRequest::fromArray(['id' => 999, 'title' => 'x']));
+    }
+
+    // ==================== Create ====================
+
+    public function testCreatePublishedNoticeStampsPublishTime(): void
+    {
+        $captured = null;
+
+        $notice = Mockery::mock(stdClass::class);
+        $notice->id = 10;
+
+        $model = Mockery::mock(NoticeModel::class);
+        $model->shouldReceive('create')->once()->withArgs(function (array $data) use (&$captured) {
+            $captured = $data;
+            return true;
+        })->andReturn($notice);
+
+        (new Create($model))->handle(
+            NoticeRequest::fromArray(['title' => '上线公告', 'status' => 1])
+        );
+
+        // 新建即发布时必须有发布时间，否则前台倒序会把它排到末尾
+        $this->assertArrayHasKey('publish_time', $captured);
+        $this->assertNotEmpty($captured['publish_time']);
+    }
+
+    public function testCreateDraftNoticeLeavesPublishTimeEmpty(): void
+    {
+        $captured = null;
+
+        $notice = Mockery::mock(stdClass::class);
+        $notice->id = 11;
+
+        $model = Mockery::mock(NoticeModel::class);
+        $model->shouldReceive('create')->once()->withArgs(function (array $data) use (&$captured) {
+            $captured = $data;
+            return true;
+        })->andReturn($notice);
+
+        (new Create($model))->handle(
+            NoticeRequest::fromArray(['title' => '草稿公告', 'status' => 0])
+        );
+
+        $this->assertEmpty($captured['publish_time'] ?? null, '草稿不应有发布时间');
+    }
+
+    public function testCreateKeepsExplicitPublishTime(): void
+    {
+        $captured = null;
+
+        $notice = Mockery::mock(stdClass::class);
+        $notice->id = 12;
+
+        $model = Mockery::mock(NoticeModel::class);
+        $model->shouldReceive('create')->once()->withArgs(function (array $data) use (&$captured) {
+            $captured = $data;
+            return true;
+        })->andReturn($notice);
+
+        (new Create($model))->handle(
+            NoticeRequest::fromArray(['title' => '定时公告', 'status' => 1, 'publish_time' => '2026-12-01 09:00:00'])
+        );
+
+        $this->assertSame('2026-12-01 09:00:00', $captured['publish_time'], '显式指定的发布时间不应被覆盖');
     }
 
     // ==================== MarkRead ====================
